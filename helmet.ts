@@ -18,7 +18,7 @@ ctx.fillStyle = light;
 ctx.fillRect(0, 0, 512, 256);
 ctx.fillStyle = "#ffffff";
 for (const x of [40, 197, 316, 470]) ctx.fillRect(x, 65, 19, 156);
-const env = new T.CanvasTexture(studio);
+export const env = new T.CanvasTexture(studio);
 env.mapping = T.EquirectangularReflectionMapping;
 env.colorSpace = T.SRGBColorSpace;
 
@@ -36,13 +36,14 @@ function finish(color: number, roughness: number) {
 }
 
 export function fitHelmet(
-  head: T.Group,
+  head: T.Object3D,
   face: T.Group,
   female: boolean,
   energy: T.Material,
   white: T.Material,
 ) {
-  const enamel = finish(female ? 0x8c203e : 0x134069, 0.29);
+  const enamel = finish(female ? 0x9f2342 : 0x15517b, 0.29);
+  enamel.userData.finish = enamel.color.getHex();
   const alloy = finish(female ? 0xffaf54 : 0xb6d9ef, 0.23);
   const glass = finish(0x071022, 0.14);
   const graphite = finish(0x1e2636, 0.35);
@@ -73,7 +74,7 @@ export function fitHelmet(
   }
   // Wrap each panel around the underlying mask so seams follow its curvature.
   function band(
-    parent: T.Group,
+    parent: T.Object3D,
     material: T.Material,
     start: number,
     end: number,
@@ -116,9 +117,37 @@ export function fitHelmet(
     -0.109 + 0.077 * Math.abs(a),
   ]);
   for (const s of [-1, 1]) {
+    // A tapered crown flows into the visor. Tara’s sweeps up the temples.
+    band(
+      face,
+      alloy,
+      s * 0.001,
+      s * (female ? 0.56 : 0.34),
+      0.012,
+      (_, u) => [0.039 + u * (female ? 0.115 : 0.09), 0.185 - 0.022 * u],
+      9,
+    );
+    band(
+      face,
+      enamel,
+      s * 0.001,
+      s * (female ? 0.53 : 0.3),
+      0.015,
+      (_, u) => [0.052 + u * (female ? 0.115 : 0.09), 0.19 - 0.025 * u],
+      9,
+    );
+    band(
+      face,
+      energy,
+      s * 0.001,
+      s * 0.068,
+      0.018,
+      (_, u) => [0.064 + 0.025 * u, 0.128 - 0.034 * u],
+      5,
+    );
     const visor = (a: number, u: number) => {
-      const y = 0.002 + 0.047 * Math.pow(u, 1.6);
-      const width = 0.013 * Math.sin(pi * u) ** 0.54;
+      const y = 0.002 + (female ? 0.068 : 0.042) * Math.pow(u, 1.6);
+      const width = 0.016 * Math.sin(pi * u) ** 0.54;
       return [y - width, y + width];
     };
     band(face, energy, s * 0.083, s * 1.07, 0.012, visor, 4);

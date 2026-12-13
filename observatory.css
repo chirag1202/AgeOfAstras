@@ -1,0 +1,372 @@
+#quick {
+  position: fixed;
+  left: var(--pad);
+  top: calc(var(--pad) + 130px);
+  display: flex;
+  gap: 7px;
+}
+#quick button,
+#route {
+  border: 1px solid #7affef85;
+  background: #08172be8;
+  color: var(--cyan);
+  font-weight: bold;
+}
+#quick #wheelKey {
+  width: 88px;
+  border-radius: 24px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+#sigil {
+  font: 26px Arial;
+}
+#wheelKey small {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+#route {
+  position: fixed;
+  top: calc(var(--pad) + 183px);
+  left: var(--pad);
+  width: auto;
+  padding: 0 15px;
+  border-radius: 14px;
+}
+#phoneHQ {
+  width: 100%;
+  border-radius: 10px;
+  height: 42px;
+  margin-bottom: 6px;
+  color: var(--gold);
+}
+#station,
+#wheel {
+  background: #01071891;
+  backdrop-filter: blur(5px);
+}
+.deck {
+  width: min(560px, 96vw);
+  max-height: 94dvh;
+  overflow-y: auto;
+  background: linear-gradient(140deg, #172d43f7, #061227fa);
+  border: 1px solid #87c8de57;
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: 0 20px 90px #03081699;
+}
+.deck,
+.deck * {
+  touch-action: pan-y;
+}
+.consoleHead,
+.bottomBar,
+#tabs,
+.statrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.deck button {
+  border-radius: 10px;
+  width: auto;
+  padding: 0 14px;
+  min-height: 42px;
+  height: auto;
+  font-weight: 700;
+}
+#tabs {
+  margin: 18px 0;
+}
+#tabs button {
+  flex: 1;
+  color: #c6d4e3;
+  border-color: transparent;
+}
+#tabs .on,
+.deck .primary {
+  background: #72fbe5;
+  color: #092338;
+}
+.deck button:disabled {
+  opacity: 0.45;
+}
+#stationClose,
+#wheelClose {
+  font-size: 26px;
+}
+#stationContent {
+  background: #05132888;
+  border: 1px solid #84b8c438;
+  border-radius: 14px;
+  padding: 18px;
+  line-height: 1.42;
+}
+#stationContent p {
+  margin: 8px 0 15px;
+  color: #c5d7e7;
+}
+#stationContent h3 {
+  font-size: 31px;
+}
+#stationContent .primary {
+  width: 100%;
+}
+#stationContent small {
+  letter-spacing: 1.3px;
+}
+.statrow {
+  border-top: 1px solid #aacfe726;
+  padding: 7px 0;
+}
+.statrow b {
+  display: block;
+}
+.statrow span {
+  font-size: 13px;
+  color: #aac4d9;
+}
+.statrow button {
+  min-width: 94px;
+  color: var(--gold);
+}
+.bottomBar {
+  margin-top: 16px;
+}
+.bottomBar button {
+  flex: 1;
+}
+#orbit {
+  --size: min(89dvh, 96vw, 508px);
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  border: 1px solid #55ecda59;
+  background: radial-gradient(
+    circle,
+    #071325f7 38%,
+    #0e2640e8 39%,
+    #132d43da 63%,
+    #08142600 64%
+  );
+}
+#orbit button {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #081729;
+  width: 23%;
+  height: 23%;
+  font-size: clamp(10px, 1.65dvh, 14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  gap: 3px;
+  border-color: currentColor;
+  padding: 0;
+}
+#orbit button span {
+  font: clamp(20px, 4.8dvh, 38px) Arial;
+}
+#orbit button.equipped {
+  box-shadow:
+    0 0 22px #6ffff557,
+    inset 0 0 18px #6ffff542;
+}
+#orbit #wheelClose {
+  top: 8%;
+  left: 92%;
+  font-size: 25px;
+  width: 44px;
+  height: 44px;
+}
+#wheelText {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 44%;
+  text-align: center;
+  font-size: clamp(12px, 2dvh, 16px);
+  line-height: 1.4;
+}
+#wheelText b {
+  display: block;
+  font-size: 1.2em;
+}
+#training {
+  margin-top: 8px;
+  width: 100%;
+}
+.inHQ #jump,
+.inHQ #flight,
+.inHQ #radar,
+.inHQ #boost,
+.inHQ #mapBtn,
+.inHQ #view,
+.inHQ #phoneBtn,
+.inHQ #target,
+.inHQ #compass,
+.inHQ footer {
+  display: none !important;
+}
+.inHQ #objective {
+  background: #071327ad;
+  border-radius: 4px;
+  padding: 8px 14px;
+}
+.inHQ #hqKey {
+  background: var(--cyan);
+  color: #052033;
+}
+@media (max-height: 550px), (max-width: 900px) {
+  #quick {
+    left: auto;
+    right: var(--pad);
+    top: 102px;
+  }
+  #route {
+    left: auto;
+    right: var(--pad);
+    top: 152px;
+    height: 41px;
+    font-size: 13px;
+  }
+  #quick button {
+    width: 43px;
+    height: 43px;
+    font-size: 13px;
+  }
+  .deck {
+    padding: 13px;
+  }
+  #tabs {
+    margin: 8px 0;
+  }
+  #stationContent {
+    padding: 12px;
+  }
+  .deck button {
+    font-size: 14px;
+    padding: 0 10px;
+  }
+  #stationContent h3 {
+    font-size: 24px;
+  }
+}
+.mobile #quick {
+  top: 103px;
+  left: auto;
+  right: calc(var(--pad) + clamp(80px, 21vh, 122px) + 8px);
+}
+.mobile #route {
+  top: 155px;
+  left: auto;
+  right: calc(var(--pad) + clamp(80px, 21vh, 122px) + 8px);
+}
+@media (max-width: 620px) {
+  .mobile #quick,
+  #quick {
+    right: 12px;
+    top: 232px;
+  }
+  .mobile #route,
+  #route {
+    right: 12px;
+    top: 284px;
+  }
+  #orbit button {
+    font-size: 10px;
+  }
+}
+@media (max-height: 371px) and (min-width: 621px) {
+  .mobile #quick,
+  .mobile #route {
+    right: 12px;
+  }
+}
+@media (max-height: 520px) and (min-width: 620px) {
+  .deck {
+    width: min(700px, 96vw);
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 10px;
+  }
+  #tabs {
+    display: grid;
+    grid-column: 1;
+  }
+  #stationContent {
+    grid-column: 2;
+    grid-row: 1/4;
+    align-self: start;
+  }
+  .bottomBar {
+    flex-direction: column;
+    margin: 0;
+  }
+  .bottomBar button {
+    width: 100%;
+  }
+  .consoleHead small {
+    font-size: 8px;
+  }
+  .consoleHead h2 {
+    font-size: 25px;
+  }
+}
+
+#precision {
+  position: fixed;
+  bottom: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  background: #051629ce;
+  border-radius: 9px;
+  padding: 8px 14px;
+  pointer-events: none;
+}
+#precision small {
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+#precision > div {
+  position: relative;
+  margin-top: 6px;
+  width: 180px;
+  height: 7px;
+  border-radius: 7px;
+  background: linear-gradient(
+    to right,
+    #45617d 38%,
+    #ffcc70 38% 62%,
+    #45617d 62%
+  );
+}
+#needle {
+  position: absolute;
+  top: -4px;
+  width: 4px;
+  height: 15px;
+  background: white;
+  box-shadow: 0 0 6px #fff;
+}
+@media (max-width: 620px) {
+  #precision {
+    bottom: 34%;
+  }
+}
+@media (max-height: 520px) and (min-width: 621px) {
+  #precision {
+    bottom: 6%;
+    left: 41%;
+  }
+}

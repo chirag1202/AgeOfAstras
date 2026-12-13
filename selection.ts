@@ -124,14 +124,14 @@ export function drawSelection(renderer: T.WebGLRenderer, dt: number) {
   const zoom = T.MathUtils.smoothstep(progress, 2.42, 4);
   const height = T.MathUtils.lerp(
     Math.max(2.87, 1.85 / ratio),
-    Math.max(2.75 - zoom * 0.83, 1.34 / ratio),
+    Math.max(2.75 - zoom * 1.09, 1.34 / ratio),
     center,
   );
   lens.aspect = ratio;
   lens.updateProjectionMatrix();
   lens.position.set(
     0,
-    1.24 + zoom * 0.14,
+    1.24 + zoom * 0.23,
     height / (2 * Math.tan((17 * Math.PI) / 180)),
   );
   const spacing = height * Math.min(0.245 * ratio, 0.3);
@@ -144,7 +144,9 @@ export function drawSelection(renderer: T.WebGLRenderer, dt: number) {
     hero.rotation.y =
       Math.PI -
       side * (0.18 + 0.085 * Math.sin(time * 1.3)) * (1 - center) +
-      center * 0.32 * Math.sin(progress * 1.5);
+      center *
+        (0.23 * Math.sin(progress * 1.5) +
+          Math.PI * 2 * T.MathUtils.smootherstep(progress, 0.54, 2.62));
     pose(time, false, false, dt, false, assembling ? progress : 5);
     bg.root.position.set(hero.position.x * 1.18, 1.29, -0.88);
     bg.rings.rotation.z = side * (time * 0.052 + progress * 0.4);

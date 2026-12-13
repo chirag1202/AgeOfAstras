@@ -60,9 +60,16 @@
       <div id="ticks"></div>
       <b>▴</b>
     </div>
+    <div id="pa" hidden role="status"></div>
     <div id="location">
       <i data-lucide="map-pin"></i> <b id="area">WORLI</b>
-      <span> / </span> MUMBAI
+      <button
+        id="timeKey"
+        title="Skip to the next time of day"
+        aria-label="Change time of day"
+      >
+        17:25
+      </button>
     </div>
     <div id="target">
       <div><i data-lucide="plus"></i></div>
@@ -89,6 +96,19 @@
     <button id="radar" aria-label="Expand navigation map">
       <canvas width="240" height="240"></canvas>
     </button>
+
+    <div id="quick">
+      <button id="hqKey" title="Secret headquarters (H)">HQ</button
+      ><button id="wheelKey" title="Astra wheel (Q)">
+        <span id="sigil">≋</span>
+        <div><strong id="prana">100</strong><small>PRANA</small></div>
+      </button>
+    </div>
+    <div id="precision" hidden>
+      <small>CAST IN GOLD · +50 XP</small>
+      <div><i id="needle"></i></div>
+    </div>
+    <button id="route" hidden>Fly to signal</button>
     <aside id="phone" hidden>
       <div class="status">
         <span id="phoneArea">WORLI</span><span>▂▄▆ &nbsp; 5G</span
@@ -103,10 +123,34 @@
       <div class="telemetry">
         <span id="flightMode"></span><span id="height"></span>
       </div>
+      <div id="reputation"></div>
+      <button id="phoneHQ">Secret headquarters</button>
+      <button id="callback">Call dispatch</button>
+      <button id="towerCall">Worli · Tower fire</button>
       <button id="dispatchMap">
         Open Mumbai map <i data-lucide="map"></i>
       </button>
     </aside>
+    <aside id="call" hidden aria-label="Incoming emergency call" role="dialog">
+      <div class="caller">
+        <span>☎</span>
+        <div><small>MUMBAI DISPATCH</small><b>Incoming call</b></div>
+        <i></i>
+      </div>
+      <h3>High-rise fire</h3>
+      <p>
+        Worli · Three people trapped on balconies. Fly them to the rescue pad.
+      </p>
+      <div class="reward">
+        300 XP &nbsp; · &nbsp; Bonus for finishing in 2:30
+      </div>
+      <div class="answers">
+        <button id="ignore">Ignore</button><button id="accept">Accept</button>
+      </div>
+    </aside>
+    <button class="touch" id="boost" aria-label="Hold to boost">
+      »<small>BOOST</small>
+    </button>
     <div id="actions">
       <div id="flight">
         <span id="altitude"></span>
@@ -124,7 +168,7 @@
         <i data-lucide="feather"></i>
       </button>
       <div id="power">
-        <div><b>Varunastra</b><small id="state">READY</small></div>
+        <div><b id="ability">Varunastra</b><small id="state">READY</small></div>
         <button id="cast" aria-label="Varunastra">
           <i data-lucide="waves"></i>
         </button>
@@ -135,7 +179,7 @@
       <kbd>WASD</kbd> Move <kbd>Drag</kbd> Look <kbd id="spaceKey">Space</kbd>
       <span id="controls">Jump / glide</span> <kbd>F</kbd>
       <span id="flightKey">Fly</span> <kbd>V</kbd> View <kbd>M</kbd> Map
-      <kbd>P</kbd> Phone
+      <kbd>R</kbd> Boost <kbd>P</kbd> Phone
     </footer>
     <div id="notice"></div>
     <button id="retry" hidden>Retry</button>
@@ -144,7 +188,7 @@
         <small>AGE OF ASTRAS</small>
         <h2>Paused</h2>
         <p>
-          Use the bird button to fly. Hold the arrows to climb or descend. On a
+          Tap the bird to fly, then tap again above a solid surface to land. Hold the arrows to climb or descend. On a
           keyboard use F, Space and Shift.
         </p>
         <button id="resume">Resume</button
@@ -167,6 +211,14 @@
           ><button id="tour-coast">Coastal Road</button
           ><button id="tour-house">Ocean House</button
           ><button id="tour-villa">Palm Villa</button>
+          <button id="tour-borivali">Borivali station</button
+          ><button id="tour-churchgate">Churchgate</button
+          ><button id="tour-skycity">Sky City</button
+          ><button id="tour-marine">Marine Drive</button
+          ><button id="tour-necklace">Queen’s Necklace</button
+          ><button id="tour-cafes">Colaba cafés</button
+          ><button id="tour-worli">World Towers</button
+          ><button id="tour-rajabai">Rajabai Clock Tower</button>
         </div>
       </div>
       <div class="tools">
@@ -185,6 +237,34 @@
         <p id="info">Select a landmark · Drag to explore</p>
         <button id="go" hidden>Fly here</button
         ><button id="pin" hidden>Set waypoint</button>
+      </div>
+    </section>
+
+    <section id="station" hidden>
+      <div class="deck">
+        <div class="consoleHead">
+          <div>
+            <small>SECRET HQ &nbsp; / &nbsp; ARABIAN SEA</small>
+            <h2>Observatory</h2>
+          </div>
+          <button id="stationClose" aria-label="Explore HQ">×</button>
+        </div>
+        <nav id="tabs">
+          <button data-tab="0">Missions</button
+          ><button data-tab="1">Armour</button
+          ><button data-tab="2">Vault</button>
+        </nav>
+        <div id="stationContent"></div>
+        <div class="bottomBar">
+          <button id="exploreHQ">Explore HQ</button
+          ><button id="leave">Return to city</button>
+        </div>
+      </div>
+    </section>
+    <section id="wheel" hidden>
+      <div id="orbit">
+        <button id="wheelClose">×</button>
+        <div id="wheelText"></div>
       </div>
     </section>
     <div id="loading">AGE OF ASTRAS</div>

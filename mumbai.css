@@ -1,0 +1,207 @@
+#timeKey {
+  height: 27px;
+  width: auto;
+  border-radius: 8px;
+  padding: 0 8px;
+  color: #ffe1a0;
+  display: flex;
+  white-space: nowrap;
+  font: 700 13px Barlow;
+}
+#pa {
+  position: fixed;
+  left: 50%;
+  top: 29%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  background: #071426eb;
+  padding: 9px 14px;
+  border-left: 3px solid #ffc557;
+  border-radius: 6px;
+  color: #ffdd94;
+  pointer-events: none;
+  font-weight: 700;
+  text-align: center;
+}
+@media (min-width: 620px) {
+  .tours {
+    max-height: calc(100dvh - 212px);
+    overflow-y: auto;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+  }
+  .tours button {
+    touch-action: pan-y;
+    flex-shrink: 0;
+  }
+}
+@media (max-height: 700px) and (min-width: 620px) {
+  .tours {
+    max-height: calc(100dvh - 135px);
+  }
+}
+@media (max-height: 480px) and (min-width: 620px) {
+  .tours {
+    max-height: calc(100dvh - 76px);
+  }
+}
+@media (max-width: 620px) {
+  #pa {
+    top: 43%;
+    width: max-content;
+    max-width: 94vw;
+  }
+  .mobile #location {
+    gap: 4px;
+  }
+  .mobile #area {
+    max-width: 33vw;
+  }
+}
+@media (max-width: 800px) and (min-width: 620px) {
+  .mobile #compass {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  #pa {
+    top: 16%;
+    max-width: 42vw;
+    font-size: 12px;
+  }
+}
+@media (max-height: 730px) {
+  .deck {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .deck .consoleHead h2 {
+    font-size: 28px;
+  }
+  .deck #stationContent {
+    padding: 10px;
+    line-height: 1.25;
+  }
+  .deck #stationContent h3 {
+    font-size: 23px;
+  }
+  .deck #stationContent p {
+    margin: 5px 0 8px;
+  }
+  .deck #tabs,
+  .deck .bottomBar {
+    margin: 7px 0 0;
+  }
+  .deck #tabs {
+    margin-bottom: 7px;
+  }
+  .deck button {
+    min-height: 36px;
+    padding: 0 8px;
+  }
+  .deck .statrow {
+    padding: 4px 0;
+  }
+}
+@media (max-height: 580px) and (min-width: 510px) {
+  .deck {
+    width: min(740px, 97vw);
+    display: grid;
+    grid-template-columns: clamp(142px, 24vw, 180px) minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 10px;
+  }
+  .deck #tabs,
+  .deck .bottomBar {
+    margin: 0;
+    display: grid;
+    grid-column: 1;
+    gap: 5px;
+    grid-template-columns: 1fr;
+  }
+  .deck #stationContent {
+    grid-row: 1/4;
+    grid-column: 2;
+    align-self: center;
+  }
+  .deck .consoleHead small {
+    font-size: 8px;
+    letter-spacing: 0.85px;
+  }
+  .deck .consoleHead h2 {
+    font-size: 24px;
+  }
+  .deck button {
+    width: 100%;
+    font-size: 13px;
+  }
+  .deck #stationClose {
+    width: 34px;
+  }
+  .deck .statrow button {
+    width: 92px;
+  }
+  .deck #stationContent small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 355px) and (min-width: 510px),
+  (max-width: 365px) and (max-height: 615px) {
+  .deck {
+    gap: 4px 9px;
+    font-size: 13px;
+    padding: 7px;
+    max-height: 97dvh;
+  }
+  .deck .statrow {
+    padding: 2px 0;
+  }
+  .deck button {
+    min-height: 32px;
+  }
+  .deck .statrow span {
+    font-size: 11px;
+  }
+  .deck #stationContent {
+    padding: 7px;
+  }
+  .deck #stationContent p {
+    margin: 3px 0 5px;
+  }
+  .deck #stationContent h3 {
+    font-size: 20px;
+  }
+}
+
+#pa {
+  top: auto;
+  bottom: 24%;
+  font-size: 14px;
+}
+@media (min-width: 620px) {
+  .tours {
+    max-height: calc(100dvh - 164px);
+  }
+}
+@media (min-width: 620px) and (max-height: 700px) {
+  .tours {
+    max-height: calc(100dvh - 155px);
+  }
+}
+@media (min-width: 620px) and (max-height: 480px) {
+  .tours {
+    max-height: calc(100dvh - 80px);
+  }
+}
+@media (max-height: 540px) {
+  #pa {
+    bottom: 29%;
+    max-width: 43vw;
+    font-size: 12px;
+  }
+}
+@media (max-width: 620px) {
+  #pa {
+    bottom: 33%;
+  }
+}

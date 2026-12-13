@@ -1,4 +1,12 @@
-import { coastX, coastYaw, destinations, type Block, type Wall } from "./city";
+import {
+  coastStart,
+  coastEnd,
+  coastX,
+  coastYaw,
+  destinations,
+  type Block,
+  type Wall,
+} from "./city";
 type Sign = (
   words: string,
   x: number,
@@ -27,7 +35,7 @@ export function promenade(
   building: (x: number, z: number, w: number, d: number, h: number) => void,
 ) {
   // Both traffic and the deck sample the same centreline.
-  for (let z = 87.5; z < 585; z += 5) {
+  for (let z = coastStart + 2.5; z < coastEnd; z += 5) {
     const x = coastX(z),
       a = coastYaw(z),
       length = 5 / Math.cos(a);
@@ -47,13 +55,13 @@ export function promenade(
     for (const s of [-1, 1]) {
       strip(3.9 * s, 0.078, 0.14, 0.02, 2.9, 0xffeed3);
       strip(7.64 * s, 0.078, 0.13, 0.02, length + 0.18, 0xfce2ad);
-      if (z > 104 && z < 566) {
+      if (z > coastStart + 19 && z < 566) {
         strip(8.45 * s, 0.37, 0.42, 0.64, length + 0.19, 0xd1c1b3);
         strip(8.45 * s, 0.73, 0.17, 0.085, length + 0.16, 0x435264);
         strip(8.44 * s, 0.63, 0.47, 0.09, 0.52, 0xffb161, true);
       }
     }
-    if ((z - 87.5) % 20 === 0) {
+    if ((z - coastStart - 2.5) % 20 === 0) {
       strip(0, 3, 0.14, 6, 0.14, 0x192737);
       strip(0, 6, 4, 0.12, 0.14, 0x26384a);
       for (const s of [-1, 1])

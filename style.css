@@ -1291,3 +1291,221 @@ body.choosing > :not(#world, #loading, #selection, #retry) {
     max-width: 245px;
   }
 }
+
+#call {
+  position: fixed;
+  right: var(--pad);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(330px, 92vw);
+  padding: 22px;
+  z-index: 2;
+  background: linear-gradient(150deg, #23334afa, #0b1428fa 70%);
+  box-shadow:
+    0 20px 70px #05061488,
+    inset 0 0 0 4px #060d21;
+  border: 1px solid #869aab;
+  border-radius: 26px;
+}
+.caller,
+.answers {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.caller span {
+  font-size: 25px;
+  background: #1c4c55;
+  color: #88ffea;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  animation: ring 0.52s ease infinite alternate;
+}
+@keyframes ring {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(12deg);
+    box-shadow: 0 0 0 6px #7affef25;
+  }
+}
+.caller b {
+  display: block;
+  font-size: 17px;
+}
+.caller i {
+  width: 9px;
+  height: 9px;
+  background: #ff795e;
+  border-radius: 50%;
+  margin-left: auto;
+  box-shadow: 0 0 15px #ff795e;
+}
+#call h3 {
+  font-size: 34px;
+  margin-top: 18px;
+}
+#call p {
+  font-size: 16px;
+  color: #e2ebff;
+  margin: 5px 0 13px;
+  line-height: 1.36;
+}
+.reward,
+#reputation {
+  font-size: 14px;
+  color: var(--gold);
+  margin-bottom: 14px;
+}
+.answers button,
+#callback {
+  font-weight: bold;
+  font-size: 16px;
+  flex: 1;
+  border-radius: 12px;
+  height: 46px;
+}
+#ignore {
+  color: #ffa595;
+  background: #3a2330;
+  border-color: #ee7f7255;
+}
+#accept {
+  background: var(--cyan);
+  color: #081f2d;
+}
+#callback {
+  width: 100%;
+  color: var(--cyan);
+  margin-bottom: 8px;
+}
+#phone {
+  max-height: calc(100dvh - 98px);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#phone * {
+  touch-action: pan-y;
+}
+body.mobile #boost {
+  display: none;
+}
+body.mobile:is(.airborne, .rescuing) #boost {
+  display: grid;
+  position: fixed;
+  bottom: calc(5% + 122px);
+  left: 5%;
+  background: #122e47e6;
+  border: 1px solid var(--cyan);
+  width: 62px;
+  height: 62px;
+  color: var(--cyan);
+  font: bold 34px Arial;
+  line-height: 23px;
+  padding: 7px;
+}
+#boost small {
+  font: 700 10px Barlow;
+  letter-spacing: 1px;
+  color: inherit;
+}
+body.mobile #boost:active {
+  background: var(--cyan);
+  color: #0b2540;
+}
+.rescuing #target div {
+  color: var(--cyan);
+  background: #042533bb;
+}
+.rescuing #chapter {
+  color: var(--cyan);
+}
+.rescuing #power b {
+  color: #fff;
+}
+.rescuing.inRange #cast {
+  background: var(--cyan);
+  color: #092030;
+  box-shadow: 0 0 34px #7affef88;
+}
+.rescuing.inRange #target {
+  display: none;
+}
+@media (max-height: 540px) {
+  #call {
+    padding: 15px 18px;
+    width: 285px;
+  }
+  #call h3 {
+    font-size: 27px;
+    margin-top: 7px;
+  }
+  #call p {
+    font-size: 14px;
+    margin: 4px 0 8px;
+  }
+  #call .reward {
+    font-size: 13px;
+    margin-bottom: 9px;
+  }
+  #phone {
+    max-height: calc(100dvh - 60px);
+  }
+  body.mobile:is(.airborne, .rescuing) #boost {
+    left: calc(5% + 108px);
+    bottom: 6%;
+  }
+}
+@media (max-width: 620px) {
+  #call {
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  body.mobile:is(.airborne, .rescuing) #boost {
+    bottom: calc(5% + 148px);
+  }
+}
+
+@media (min-width: 621px) {
+  body.mobile:is(.airborne, .rescuing) #boost {
+    left: auto;
+    right: calc(var(--pad) + 212px);
+    bottom: 6%;
+  }
+}
+@media (min-height: 541px) and (min-width: 621px) {
+  body.mobile:is(.airborne, .rescuing) #boost {
+    right: calc(var(--pad) + 96px);
+    bottom: calc(5% + 112px);
+  }
+}
+
+#towerCall {
+  width: 100%;
+  height: 40px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.mobile.sunset #detail {
+  display: block;
+  font-size: 13px;
+  line-height: 1.22;
+  color: #fff1ce;
+  text-shadow: 0 1px 3px #061625;
+}
+.sunset.inRange #cast {
+  border: 2px solid #e2fff7;
+}
+.sunset #chapter {
+  color: #ffd899;
+}
+.sunset #goal {
+  text-shadow: 0 2px 7px #171332;
+}

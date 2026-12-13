@@ -1,4 +1,4 @@
-import { fitHelmet } from "./helmet";
+import { fitHelmet, env } from "./helmet";
 import * as T from "three";
 
 const glow = document.createElement("canvas");
@@ -41,24 +41,27 @@ export function halo(
 
 export function buildArmor(
   female: boolean,
-  torso: T.Group,
-  head: T.Group,
-  arms: T.Group[],
-  elbows: T.Group[],
-  legs: T.Group[],
-  knees: T.Group[],
+  torso: T.Bone,
+  head: T.Bone,
+  arms: T.Bone[],
+  elbows: T.Bone[],
+  legs: T.Bone[],
+  knees: T.Bone[],
 ) {
   const accent = female ? 0xff8649 : 0x22eeff;
-  const alloy = (color: number, metalness = 0.61, roughness = 0.27) =>
+  const alloy = (color: number, metalness = 0.61, roughness = 0.29) =>
     new T.MeshStandardMaterial({
       color,
       metalness,
       roughness,
       side: T.DoubleSide,
       flatShading: false,
+      envMap: env,
+      envMapIntensity: 1.05,
     });
-  const primary = alloy(female ? 0x762642 : 0x135276);
-  const dark = alloy(female ? 0x2b122d : 0x0e1b36);
+  const primary = alloy(female ? 0x932036 : 0x104872);
+  primary.userData.finish = primary.color.getHex();
+  const dark = alloy(female ? 0x341327 : 0x0b172b);
   const trim = alloy(female ? 0xffb258 : 0x96bbd1, 0.72, 0.2);
   const gold = alloy(0xf9b962, 0.69, 0.24);
   const energy = new T.MeshBasicMaterial({ color: accent, side: T.DoubleSide });
@@ -73,7 +76,7 @@ export function buildArmor(
     side: number;
   }[] = [];
   function piece(
-    parent: T.Group,
+    parent: T.Object3D,
     side: number,
     start: number,
     dx: number,
@@ -145,10 +148,37 @@ export function buildArmor(
     depth: number,
     mat: T.Material,
   ) {
-    const hull = new T.Mesh(new T.CylinderGeometry(1, 0.81, height, 10), mat);
+    const hull = new T.Mesh(new T.CylinderGeometry(1, 0.81, height, 32), mat);
     hull.scale.set(width, 1, depth);
     hull.position.y = y;
     parent.add(hull);
+  }
+  // Curved overlapping shells with a folded lower lip.
+  function guard(
+    parent: T.Group,
+    y: number,
+    rx: number,
+    rz: number,
+    h: number,
+    mat: T.Material,
+    flare = 0,
+  ) {
+    const geo = new T.PlaneGeometry(1, 1, 32, 9),
+      p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = ((i % 33) / 32 - 0.5) * Math.PI * 2,
+        v = Math.floor(i / 33) / 9;
+      const scale =
+        0.68 + 0.34 * Math.sin(v * 2.04) - 0.065 * (v === 1 ? 1 : 0);
+      p.setXYZ(
+        i,
+        Math.sin(a) * rx * scale,
+        y + h * (0.5 - v) + flare * Math.sin(a) - 0.022 * Math.cos(2 * a) * v,
+        -Math.cos(a) * rz * scale,
+      );
+    }
+    geo.computeVertexNormals();
+    parent.add(new T.Mesh(geo, mat));
   }
   for (let i = 0; i < 2; i++) {
     const s = i * 2 - 1;
@@ -171,7 +201,19 @@ export function buildArmor(
       [0.032, -0.2, -0.126],
       [0.024, -0.34, -0.11],
     ]);
-    shell(shin, -0.438, 0.091, 0.083, 0.124, trim);
+    guard(shin, -0.415, 0.089, 0.095, 0.079, primary);
+    guard(shin, -0.037, 0.095, 0.112, 0.11, trim);
+    guard(shin, -0.012, 0.097, 0.115, 0.09, primary);
+    guard(shin, -0.46, 0.09, 0.154, 0.075, dark);
+    seam(
+      shin,
+      [
+        [-0.06, -0.461, -0.107],
+        [0, -0.469, -0.158],
+        [0.06, -0.461, -0.107],
+      ],
+      0.004,
+    );
     halo(shin, accent, 0.22, 0, -0.51, 0.052);
     const thigh = piece(legs[i], s, 0.3 + i * 0.08, 0.9, -0.3, -0.52);
     plate(
@@ -196,7 +238,20 @@ export function buildArmor(
       0.006,
     );
     const gauntlet = piece(elbows[i], s, 0.68 + i * 0.1, 1.3, 0.53, -0.34);
-    shell(gauntlet, -0.16, 0.097, 0.258, 0.096, primary);
+    guard(gauntlet, -0.16, 0.096, 0.097, 0.22, primary, 0.023);
+    for (let k = 0; k < 3; k++)
+      guard(
+        gauntlet,
+        -0.214 - k * 0.026,
+        0.081 - k * 0.005,
+        0.084 - k * 0.005,
+        0.04,
+        k === 1 ? trim : dark,
+        0.009,
+      );
+    guard(thigh, -0.132, 0.13, 0.14, 0.162, primary, 0.032);
+    guard(thigh, -0.194, 0.124, 0.134, 0.04, trim, 0.032);
+    guard(thigh, -0.29, 0.104, 0.114, 0.11, dark, 0.025);
     plate(
       gauntlet,
       [
@@ -221,7 +276,56 @@ export function buildArmor(
     );
     halo(gauntlet, accent, 0.22, 0.03, -0.144, -0.133);
     const shoulder = piece(arms[i], s, 1.13 + i * 0.12, 1.2, 0.8, 0.28);
-    shell(shoulder, -0.056, 0.119, 0.159, 0.13, dark);
+    guard(shoulder, -0.186, 0.102, 0.106, 0.115, primary, 0.012);
+    guard(shoulder, -0.126, 0.119, 0.12, 0.12, trim, 0.015);
+    guard(shoulder, -0.099, 0.122, 0.13, 0.15, dark, 0.02);
+    guard(shoulder, -0.03, 0.141, 0.147, 0.167, primary, 0.024);
+    if (female) {
+      for (let j = 0; j < 3; j++) {
+        const x = 0.203 - j * 0.022,
+          y = 0.193 - j * 0.082;
+        plate(
+          shoulder,
+          [
+            [-0.07, 0.048 - j * 0.045, -0.125],
+            [0.071, y - 0.076, -0.142],
+            [x, y, -0.075],
+            [0.128, -0.011 - j * 0.05, -0.105],
+            [0.016, -0.049 - j * 0.05, -0.143],
+          ],
+          j === 0 ? trim : primary,
+          0.052,
+          gold,
+        );
+      }
+    } else {
+      plate(
+        shoulder,
+        [
+          [-0.107, 0.077, -0.079],
+          [-0.026, 0.145, -0.106],
+          [0.116, 0.107, -0.101],
+          [0.18, 0.03, -0.074],
+          [0.154, -0.063, -0.119],
+          [0.079, 0.022, -0.159],
+          [-0.069, 0.046, -0.133],
+        ],
+        trim,
+        0.038,
+        dark,
+      );
+      for (let j = 0; j < 3; j++)
+        seam(
+          shoulder,
+          [
+            [0.087 - j * 0.032, -0.048, -0.154],
+            [0.109 - j * 0.032, -0.018, -0.158],
+            [0.119 - j * 0.032, 0.002, -0.154],
+          ],
+          0.005,
+          j === 1 ? white : energy,
+        );
+    }
     plate(
       shoulder,
       [
@@ -246,6 +350,95 @@ export function buildArmor(
       0.007,
     );
     const chest = piece(torso, s, 1.58 + i * 0.14, 1, 0.17, -1.25);
+    // Raised gorget, swept ribs and hip fins.
+    plate(
+      chest,
+      [
+        [0.063, 0.589, -0.164],
+        [0.136, 0.719, -0.072],
+        [0.178, 0.742, -0.002],
+        [0.237, 0.612, -0.087],
+        [0.249, 0.546, -0.159],
+      ],
+      dark,
+      0.022,
+      trim,
+    );
+    for (let j = 0; j < 3; j++) {
+      const y = 0.09 + j * 0.081;
+      plate(
+        chest,
+        [
+          [0.133, y + 0.007, -0.166],
+          [0.206 + j * 0.012, y + 0.074, -0.116],
+          [0.236 + j * 0.011, y + 0.124, -0.043],
+          [0.211 + j * 0.011, y + 0.021, -0.078],
+          [0.159, y - 0.019, -0.128],
+        ],
+        primary,
+        0.041,
+        j === 2 ? trim : dark,
+      );
+    }
+    plate(
+      chest,
+      [
+        [0.018, 0.023, -0.166],
+        [0.163, 0.051, -0.123],
+        [0.222, 0.096, -0.032],
+        [0.231, -0.038, -0.066],
+        [0.152, -0.047, -0.147],
+        [0.059, -0.02, -0.169],
+      ],
+      dark,
+      0.032,
+      trim,
+    );
+    for (let k = 0; k < 2; k++)
+      seam(
+        chest,
+        [
+          [0.097 + k * 0.038, 0.011, -0.184],
+          [0.113 + k * 0.038, 0.023, -0.18],
+        ],
+        0.004,
+      );
+    if (female) {
+      plate(
+        chest,
+        [
+          [0.04, 0.32, -0.21],
+          [0.168, 0.34, -0.223],
+          [0.305, 0.485, -0.151],
+          [0.256, 0.328, -0.155],
+          [0.093, 0.243, -0.215],
+        ],
+        primary,
+        0.069,
+        trim,
+      );
+      seam(
+        chest,
+        [
+          [0.047, 0.3, -0.243],
+          [0.156, 0.325, -0.272],
+          [0.284, 0.436, -0.198],
+        ],
+        0.005,
+        white,
+      );
+    }
+    for (let j = 0; j < 3; j++)
+      seam(
+        chest,
+        [
+          [0.117, 0.49 + j * 0.018, -0.247],
+          [0.196, 0.514 + j * 0.015, -0.214],
+          [0.229, 0.55 + j * 0.012, -0.17],
+        ],
+        0.0025,
+        trim,
+      );
     plate(
       chest,
       [
@@ -327,11 +520,51 @@ export function buildArmor(
       0.019,
       mat,
     );
-  diamond(0.096, 0.148, -0.247, gold);
-  diamond(0.08, 0.127, -0.266, dark);
-  diamond(0.061, 0.095, -0.29, energy);
-  diamond(0.03, 0.062, -0.31, white);
-  const core = halo(heart, accent, 0.62, 0, 0.44, -0.342);
+  if (female) {
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const x = s * (0.101 + 0.047 * j);
+        plate(
+          heart,
+          [
+            [0, 0.296, -0.273],
+            [x * 0.57, 0.44, -0.296],
+            [x, 0.572 - 0.054 * j, -0.268],
+            [x * 0.81, 0.395 - 0.018 * j, -0.277],
+          ],
+          j === 1 ? primary : dark,
+          0.04,
+          gold,
+        );
+      }
+    }
+  } else {
+    for (const r of [0.099, 0.086]) {
+      const arc = new T.Mesh(
+        new T.TorusGeometry(r, 0.005, 6, 48),
+        r > 0.09 ? trim : energy,
+      );
+      arc.position.set(0, 0.44, -0.272);
+      heart.add(arc);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      seam(
+        heart,
+        [
+          [0.102 * Math.cos(a), 0.44 + 0.102 * Math.sin(a), -0.27],
+          [0.119 * Math.cos(a), 0.44 + 0.119 * Math.sin(a), -0.268],
+        ],
+        0.003,
+        trim,
+      );
+    }
+  }
+  diamond(female ? 0.071 : 0.082, 0.138, -0.269, gold);
+  diamond(female ? 0.059 : 0.068, 0.117, -0.288, dark);
+  diamond(0.049, 0.092, -0.307, energy);
+  diamond(0.024, 0.055, -0.328, white);
+  const core = halo(heart, accent, 0.62, 0, 0.44, -0.37);
   const light = new T.PointLight(accent, 0.068, 0.8, 1.65);
   light.position.set(0, 0.44, -0.39);
   heart.add(light);
@@ -355,6 +588,7 @@ export function buildArmor(
       node.position.copy(offset).multiplyScalar(rest);
       node.rotation.set(rest * 0.76, side * rest * 1.6, side * rest * 0.42);
     }
+    heart.rotation.y = 0.04 * Math.sin(t * 2.6);
     const pulse =
       1 +
       0.12 * Math.sin(t * 4) +

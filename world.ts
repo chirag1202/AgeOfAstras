@@ -1,5 +1,9 @@
+import { indexSurfaces, deck } from "./surfaces";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { seafront } from "./seafront";
+import { expand, clock } from "./mumbai";
 import { promenade } from "./promenade";
-import { updateWindows } from "./city";
+import { gridPower, updateWindows } from "./city";
 import { buildAirport } from "./airport";
 import { architecture, bridgeAngle, bridgeLength, deckPoint } from "./city";
 import { cityLife } from "./life";
@@ -7,9 +11,10 @@ import * as T from "three";
 
 export const scene = new T.Scene();
 export const camera = new T.PerspectiveCamera(64, 1, 0.06, 1100);
-const fog = new T.FogExp2(0xd19b95, 0.0028);
+const fog = new T.FogExp2(0xd19b95, 0.00227);
 scene.fog = fog;
-scene.add(new T.HemisphereLight(0xffefef, 0xb7a1cd, 1.65));
+const ambient = new T.HemisphereLight(0xffefef, 0xb7a1cd, 1.65);
+scene.add(ambient);
 const sun = new T.DirectionalLight(0xffcf86, 2.3);
 sun.position.set(-60, 44, -50);
 sun.castShadow = true;
@@ -25,7 +30,7 @@ Object.assign(sun.shadow.camera, {
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.normalBias = 0.035;
 sun.shadow.bias = -0.00015;
-scene.add(sun);
+scene.add(sun, sun.target);
 const fill = new T.DirectionalLight(0xffdfbe, 1.12);
 fill.position.set(20, 35, 60);
 scene.add(fill);
@@ -72,8 +77,8 @@ function batch(g: T.BufferGeometry, count: number, lit = false) {
   blocks.push(mesh);
   return mesh;
 }
-const shapes = batch(cube, 32000),
-  lights = batch(cube, 23000, true);
+const shapes = batch(cube, 45000),
+  lights = batch(cube, 29000, true);
 const rod = batch(new T.CylinderGeometry(1, 1, 1, 7), 2300);
 const helper = new T.Object3D(),
   color = new T.Color();
@@ -108,20 +113,27 @@ function line(a: T.Vector3, b: T.Vector3, r: number, c: number) {
   );
   add(rod, c);
 }
+const weather = {
+  night: { value: 0 },
+  rain: { value: 0 },
+  day: { value: 0 },
+  flash: { value: 0 },
+};
 const sky = new T.Mesh(
   new T.SphereGeometry(850, 48, 32),
   new T.ShaderMaterial({
+    uniforms: weather,
     side: T.BackSide,
     depthWrite: false,
     vertexShader: `varying vec3 dir;
  void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 dir;
+    fragmentShader: `uniform float night,day,rain,flash;varying vec3 dir;
  float hash(vec2 p){return fract(sin(dot(p,vec2(13.71,78.53)))*4375.1);}
  float noise(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
  return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
  void main(){
  vec3 d=normalize(dir);float h=max(0.,d.y);
- float s=distance(d,normalize(vec3(-.54,.105,-1.)));
+ float s=distance(d,normalize(vec3(-.89,.105,.46)));
  vec3 col=mix(vec3(1.,.62,.44),vec3(.58,.39,.54),smoothstep(.02,.26,h));
  col=mix(col,vec3(.055,.135,.32),smoothstep(.16,.68,h));
  vec2 p=d.xz/(h+.06)*vec2(1.1,4.);
@@ -129,6 +141,12 @@ const sky = new T.Mesh(
  col=mix(col,vec3(.28,.23,.4)+.38*exp(-s*2.),smoothstep(.79,1.26,clouds)*smoothstep(.02,.26,h)*.79);
  col+=vec3(.55,.32,.095)*exp(-s*4.)+vec3(.3,.27,.25)*exp(-s*15.);
  col=mix(col,vec3(1.,.99,.8),1.-smoothstep(.041,.043,s));
+ col=mix(col,mix(vec3(.78,.89,.98),vec3(.12,.46,.85),smoothstep(.0,.5,h))+clouds*.1,day);
+ vec3 dark=mix(vec3(.13,.18,.35),vec3(.014,.025,.11),smoothstep(.0,.35,h));
+ dark+=step(.9985,hash(floor(d.xz/(h+.07)*260.)))*smoothstep(.04,.6,h);
+ dark+=vec3(.92,.91,.79)*(1.-smoothstep(.04,.043,distance(d,normalize(vec3(.58,.33,-1.)))));
+ col=mix(col,dark,night);
+ col=mix(col,vec3(.14,.21,.31)+vec3(.12,.13,.16)*clouds,rain*.93)+flash;
  gl_FragColor=vec4(col,1.);}`,
   }),
 );
@@ -154,20 +172,30 @@ float swell(vec2 p,float t){
 const ocean = new T.Mesh(
   new T.PlaneGeometry(3900, 3900),
   new T.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { ...weather, time: { value: 0 } },
     vertexShader: `varying vec3 pos;void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
     fragmentShader:
       waves +
-      `varying vec3 pos;uniform float time;
+      `varying vec3 pos;uniform float time,day,night,rain;
  void main(){vec3 ray=normalize(pos-cameraPosition);float t=time*.8;
  float a=swell(pos.xz,t)*2.-1.61;
- float l=length(cameraPosition-pos);float sun=abs(dot(ray.xz,vec2(.88,-.475))+.046*a);
+ float l=length(cameraPosition-pos);float sun=abs(dot(ray.xz,vec2(.46,.89))+.046*a);
  vec3 water=mix(vec3(.044,.215,.29),vec3(.89,.59,.54),smoothstep(0.,380.,l));
  water+=vec3(.06,.07,.085)*a+vec3(1.,.57,.24)*exp(-sun*12.)*smoothstep(-.23,.62,a);
+ float theta=pos.z<184.?3.14159*(pos.z-90.)/94.:3.14159*(pos.z-184.)/154.;
+ float arc=pos.z<184.?7.:31.;
+ float slope=arc*3.14159*sin(2.*theta)/(pos.z<184.?94.:154.);
+ float edge=-14.6*sqrt(1.+slope*slope)-arc*sin(theta)*sin(theta);
  float shore=exp(-.23*abs(pos.x+15.))*(1.-smoothstep(79.,94.,abs(pos.z)));
+ float bayMask=smoothstep(90.,96.,pos.z)*(1.-smoothstep(332.,338.,pos.z));
+ shore+=bayMask*exp(-.38*abs(pos.x-edge+2.8+sin(pos.z*.6-t)*.6));
  water+=vec3(.5,.65,.64)*shore*smoothstep(-.34,.56,a+sin(pos.x*1.8+t*2.)*.34);
  water+=vec3(1.,.87,.61)*smoothstep(.46,.82,a)*exp(-sun*5.);
- water=mix(water,vec3(1.,.648,.49),smoothstep(300.,775.,l));gl_FragColor=vec4(water,1.);}`,
+ float gleam=pow(max(0.,dot(normalize(ray.xz),normalize(vec2(-.89,.46)))),32.);
+ water+=vec3(1.,.423,.118)*gleam*smoothstep(-.45,.5,a)*.84*(1.-smoothstep(75.,258.,l))*(1.-day);
+ float necklace=pow(.5+.5*cos((pos.z+1.38*a)*.69813),7.)*exp(-abs(pos.x-edge+5.)*.065);
+ water+=bayMask*necklace*vec3(1.,.52,.19)*smoothstep(-.65,.6,a)*(.35+night);
+ water=mix(water,vec3(1.,.648,.49),smoothstep(300.,775.,l));water=mix(water,water*vec3(.46,.75,1.28),day);water=mix(water,water*vec3(.09,.24,.39),night);water=mix(water,vec3(.045,.105,.15)+water*.13,rain);gl_FragColor=vec4(water,1.);}`,
   }),
 );
 ocean.rotation.x = -Math.PI / 2;
@@ -461,6 +489,7 @@ function pavement(
       ctx.fillRect(i, j, 1, 1);
     }
   const tex = new T.CanvasTexture(canvas);
+  tex.anisotropy = 8;
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   tex.repeat.set(w / 5, d / 5);
   tex.colorSpace = T.SRGBColorSpace;
@@ -478,8 +507,11 @@ function pavement(
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
+export let updateMumbai: ReturnType<typeof expand>;
+let updateBay: ReturnType<typeof seafront>;
 let updateAircraft: (time: number) => void;
 export function buildCity() {
+  const firstStatic = scene.children.length;
   updateAircraft = buildAirport(scene, walls, rect);
   sign(
     "MUMBAI  •  T2",
@@ -586,6 +618,9 @@ export function buildCity() {
   for (let i = 0; i < 12; i++)
     rect(i - 5.5, 0.085, -47, 0.64, 0.02, 2.2, 0xbeb7ac);
   promenade(rect, walls, sign, palm, building);
+  updateBay = seafront(scene, walls, sign, weather);
+  updateMumbai = expand(scene, rect, walls, sign, palm);
+  indexSurfaces([...blocks, ...scene.children.slice(firstStatic)]);
   addCanopy();
   for (const m of blocks) {
     if (m.count > m.instanceMatrix.count)
@@ -595,9 +630,42 @@ export function buildCity() {
 }
 export const van = new T.Group();
 scene.add(van);
-box(van, 0, 1.3, 0, 2.45, 2.25, 4.8, 0xfdf3eb);
-box(van, 0, 1.65, 0, 2.48, 0.66, 4.84, 0x223948);
-box(van, 0, 0.94, 0, 2.5, 0.2, 4.85, 0xea3a38);
+
+function coach(
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  c: number,
+  r: number,
+) {
+  const panel = new T.Mesh(
+    new RoundedBoxGeometry(w, h, d, 2, r),
+    new T.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.24 }),
+  );
+  panel.position.set(0, y, z);
+  panel.castShadow = true;
+  van.add(panel);
+  return panel;
+}
+coach(0.864, 0, 2.45, 1.078, 4.89, 0xfcf4e8, 0.18);
+coach(1.76, 0.36, 2.42, 1.4, 4.11, 0xfcf4e8, 0.21);
+coach(1.754, -1.716, 2.229, 1.011, 0.488, 0x223948, 0.144).rotation.x = 0.364;
+coach(1.685, 0.33, 2.46, 0.719, 3.998, 0x223948, 0.128);
+coach(0.94, 0, 2.485, 0.2, 4.92, 0xea3a38, 0.086);
+coach(0.52, -2.41, 2.36, 0.218, 0.21, 0x232937, 0.066);
+box(van, 0, 0.883, -2.477, 1.193, 0.426, 0.085, 0x181e28);
+for (let j = 0; j < 4; j++)
+  box(van, 0, 0.73 + j * 0.097, -2.526, 1.126, 0.032, 0.021, 0x808897);
+for (const side of [-1, 1]) {
+  box(van, 0.863 * side, 1.102, -2.433, 0.418, 0.183, 0.082, 0xffffda, true);
+  box(van, 1.242 * side, 1.706, -0.641, 0.061, 0.798, 0.142, 0xfdf3eb);
+  box(van, 1.242 * side, 1.706, 0.851, 0.061, 0.798, 0.142, 0xfdf3eb);
+  box(van, 1.246 * side, 1.239, -0.95, 0.065, 0.067, 0.31, 0x243746);
+  box(van, 1.288 * side, 1.495, -1.551, 0.312, 0.06, 0.066, 0x232738);
+  box(van, 1.423 * side, 1.63, -1.551, 0.125, 0.342, 0.197, 0x232738);
+}
 box(van, 0, 2.54, 0, 1.5, 0.21, 0.51, 0xff3535, true);
 box(van, 0, 1.68, 2.45, 2.24, 1.64, 0.08, 0xf5f4ea);
 box(van, 0, 1.64, 2.51, 0.22, 0.87, 0.04, 0xe64139, true);
@@ -615,8 +683,22 @@ for (const side of [-1, 1]) {
 box(van, 0, 0.38, 2.46, 2.52, 0.18, 0.19, 0x142434);
 box(van, 0, 0.65, 2.465, 0.65, 0.175, 0.03, 0xf9bd46);
 const beacon = box(van, 0, 2.6, 1.7, 1.86, 0.28, 0.45, 0xff3232, true);
-for (const x of [-1, 1])
-  for (const z of [-1.5, 1.5]) box(van, x, 0.38, z, 0.55, 0.76, 0.83, 0x15192d);
+for (const [radius, width, tone] of [
+  [0.409, 0.31, 0x10131c],
+  [0.258, 0.336, 0x8e98a2],
+  [0.135, 0.352, 0x343e48],
+]) {
+  const geometry = new T.CylinderGeometry(radius, radius, width, 24).rotateZ(
+    Math.PI / 2,
+  );
+  const material = new T.MeshStandardMaterial({ color: tone });
+  for (const x of [-1.155, 1.155])
+    for (const z of [-1.55, 1.55]) {
+      const wheel = new T.Mesh(geometry, material);
+      wheel.position.set(x, 0.464, z);
+      van.add(wheel);
+    }
+}
 export const flood = new T.Mesh(
   new T.PlaneGeometry(1, 1, 64, 32),
   new T.ShaderMaterial({
@@ -716,11 +798,18 @@ const flock = new T.Mesh(
 );
 flock.frustumCulled = false;
 scene.add(flock);
-const animateCity = cityLife(scene);
-export function animateWorld(time: number, divert: number, airborne: boolean) {
+const animateCity = cityLife(scene, camera);
+export function animateWorld(
+  time: number,
+  divert: number,
+  airborne: boolean,
+  renderer: T.WebGLRenderer,
+) {
   updateWindows(time);
-  animateCity(time);
+  updateBay(time, camera);
+  animateCity(time, renderer);
   updateAircraft(time);
+  deck(990, van.position.x, 2.46, van.position.z + 0.36, 2.35, 4);
   for (let i = 0; i < 14; i++) {
     const x = -52 + Math.sin(time * 0.12 + i * 0.27) * 29;
     const y = 32 + Math.sin(i * 55) * 4 + Math.sin(time + i) * 0.47,
@@ -767,4 +856,82 @@ export function animateWorld(time: number, divert: number, airborne: boolean) {
     );
   }
   points.needsUpdate = true;
+}
+
+const rainLines = new T.BufferGeometry();
+const drops = new T.BufferAttribute(new Float32Array(900 * 6), 3);
+rainLines.setAttribute("position", drops);
+const rainField = new T.LineSegments(
+  rainLines,
+  new T.LineBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    color: 0xb1d8fa,
+  }),
+);
+rainField.frustumCulled = false;
+scene.add(rainField);
+export function climate(
+  t: number,
+  dt: number,
+  chapter: number,
+  indoors: boolean,
+  relay: number,
+  sunset = false,
+) {
+  const angle = ((clock.minutes - 1080) * Math.PI) / 720;
+  const storm = sunset
+    ? 0
+    : chapter === 4
+      ? 1
+      : Math.max(0, Math.sin(t * 0.038 - 1.8) * 4 - 3);
+  const dark = chapter === 2 ? 1 : Math.max(0, Math.sin(angle) * 1.18);
+  const daylight = Math.max(0, -Math.sin(angle) * 1.3);
+  const smooth = (a: number, b: number) =>
+    T.MathUtils.damp(a, Math.min(1, b), 1.35, dt);
+  const n = (weather.night.value = smooth(weather.night.value, dark));
+  const r = (weather.rain.value = smooth(weather.rain.value, storm));
+  const d = (weather.day.value = smooth(weather.day.value, daylight));
+  const flash = (weather.flash.value =
+    r * Math.max(0, Math.cos(t * 0.73)) ** 180 * 0.32);
+  const shade = Math.max(n, r * 0.7);
+  lights.material.color.setScalar(0.58 + 0.42 * shade);
+  sun.target.position.set(
+    Math.round(camera.position.x / 4) * 4,
+    Math.max(0, camera.position.y - 5),
+    Math.round(camera.position.z / 4) * 4,
+  );
+  sun.position.set(-60, 44 + 42 * d, 31 - 82 * d).add(sun.target.position);
+  ambient.intensity = 1.65 - shade * 0.78 + flash;
+  sun.intensity = 2.3 - 2.02 * shade + flash * 2;
+  fill.intensity = 1.12 - 0.76 * shade;
+  sun.color.set(0xffcf86).lerp(new T.Color(0xe5faff), Math.max(shade, d));
+  fog.color
+    .set(0xd19b95)
+    .lerp(new T.Color(0xace0f8), d)
+    .lerp(new T.Color(0x182b51), n)
+    .lerp(new T.Color(0x445468), r);
+  fog.density = 0.0028 + r * 0.0019;
+  gridPower.value = chapter === 2 ? Math.max(0.025, (relay - 1) / 3) : 1;
+  lights.visible = chapter !== 2;
+  rainField.visible = !indoors && r > 0.03;
+  if (rainField.visible) {
+    rainField.position.copy(camera.position);
+    rainField.material.opacity = r * 0.52;
+    for (let i = 0; i < 900; i++) {
+      const x = ((i * 17.357 + t * 6) % 42) - 21,
+        y = 14 - ((i * 8.613 + t * 33) % 28),
+        z = ((i * 19.714) % 42) - 21;
+      drops.setXYZ(i * 2, x, y, z);
+      drops.setXYZ(i * 2 + 1, x + 0.13, y - 0.83, z);
+    }
+    drops.needsUpdate = true;
+  }
+  return r > 0.54
+    ? "Monsoon"
+    : n > 0.6
+      ? "Night"
+      : d > 0.6
+        ? "Daylight"
+        : "Twilight";
 }

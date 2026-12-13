@@ -1,13 +1,17 @@
 import * as T from "three";
+import { mantle, bindSuit } from "./fabric";
 import { buildArmor } from "./armor";
 
 export function makeHero(female: boolean) {
   const hero = new T.Group();
-  const torso = new T.Group();
+  const torso = new T.Bone();
+  torso.name = "Spine";
+  const joints = [torso];
+  const fingers: { joint: T.Bone; side: number }[] = [];
   hero.add(torso);
 
-  const cloth = 0x101829,
-    navy = 0x192741,
+  const cloth = 0x0a101c,
+    navy = female ? 0x39152b : 0x172642,
     gold = 0xf5b45c;
   const materials = new Map<number, T.MeshStandardMaterial>();
   function material(color: number) {
@@ -23,15 +27,16 @@ export function makeHero(female: boolean) {
       );
     return materials.get(color)!;
   }
-  function part(parent: T.Group, x: number, y: number, z: number) {
-    const group = new T.Group();
+  function part(parent: T.Object3D, x: number, y: number, z: number) {
+    const group = new T.Bone();
+    joints.push(group);
     group.position.set(x, y, z);
     parent.add(group);
     return group;
   }
   const round = new T.SphereGeometry(1, 20, 14);
   function sculpt(
-    parent: T.Group,
+    parent: T.Object3D,
     x: number,
     y: number,
     z: number,
@@ -47,7 +52,7 @@ export function makeHero(female: boolean) {
     return mesh;
   }
   // Each horizontal section describes height, width radius, depth radius and center offset.
-  function form(parent: T.Group, sections: number[][], color: number) {
+  function form(parent: T.Object3D, sections: number[][], color: number) {
     const vertices: number[] = [],
       faces: number[] = [];
     const n = 32;
@@ -67,7 +72,7 @@ export function makeHero(female: boolean) {
     parent.add(new T.Mesh(geo, material(color)));
   }
   function trim(
-    parent: T.Group,
+    parent: T.Object3D,
     pts: number[][],
     radius: number,
     color: number,
@@ -113,8 +118,8 @@ export function makeHero(female: boolean) {
     ],
     gold,
   );
-  sculpt(torso, 0, 0.01, -0.162, 0.049, 0.041, 0.013, gold);
-  sculpt(torso, 0, 0.659, 0, 0.093, 0.124, 0.096, cloth);
+  sculpt(torso, 0, 0.01, -0.178, 0.044, 0.029, 0.015, gold);
+  sculpt(torso, 0, 0.685, -0.012, 0.098, 0.137, 0.104, cloth);
   form(
     torso,
     [
@@ -132,11 +137,11 @@ export function makeHero(female: boolean) {
     ],
     gold,
   );
-  const head = part(torso, 0, 0.84, -0.02);
-  const legs: T.Group[] = [],
-    arms: T.Group[] = [],
-    knees: T.Group[] = [],
-    elbows: T.Group[] = [];
+  const head = part(torso, 0, 0.824, -0.02);
+  const legs: T.Bone[] = [],
+    arms: T.Bone[] = [],
+    knees: T.Bone[] = [],
+    elbows: T.Bone[] = [];
   for (const s of [-1, 1]) {
     trim(
       torso,
@@ -158,7 +163,8 @@ export function makeHero(female: boolean) {
       0.006,
       0xf1c891,
     );
-    const leg = part(hero, s * 0.112, 0.975, 0);
+    const leg = part(hero, s * (female ? 0.11 : 0.118), 0.975, 0);
+    leg.name = "Hip" + s;
     legs.push(leg);
     form(
       leg,
@@ -172,6 +178,7 @@ export function makeHero(female: boolean) {
       cloth,
     );
     const knee = part(leg, 0, -0.45, 0);
+    knee.name = "Knee" + s;
     knees.push(knee);
     form(
       knee,
@@ -193,7 +200,8 @@ export function makeHero(female: boolean) {
       gold,
     );
     sculpt(knee, 0, -0.454, -0.043, 0.082, 0.072, 0.149, cloth);
-    const arm = part(torso, s * 0.291, 0.518, 0);
+    const arm = part(torso, s * (female ? 0.321 : 0.31), 0.518, 0);
+    arm.name = "Shoulder" + s;
     arms.push(arm);
     form(
       arm,
@@ -209,6 +217,7 @@ export function makeHero(female: boolean) {
     );
     sculpt(arm, 0, 0.008, 0, 0.106, 0.094, 0.113, cloth);
     const elbow = part(arm, 0, -0.303, 0);
+    elbow.name = "Elbow" + s;
     elbows.push(elbow);
     form(
       elbow,
@@ -229,92 +238,70 @@ export function makeHero(female: boolean) {
         ],
         gold,
       );
-    sculpt(elbow, 0, -0.332, 0, 0.056, 0.088, 0.061, cloth);
-    sculpt(elbow, -s * 0.042, -0.317, -0.035, 0.026, 0.048, 0.029, navy);
+    const glove = part(elbow, 0, -0.281, 0);
+    glove.name = "Wrist" + s;
+    sculpt(glove, 0, -0.048, 0, 0.044, 0.074, 0.061, cloth);
+    sculpt(glove, s * 0.032, -0.05, 0, 0.017, 0.054, 0.055, navy);
+    sculpt(
+      glove,
+      -s * 0.029,
+      -0.056,
+      -0.047,
+      0.024,
+      0.049,
+      0.025,
+      cloth,
+    ).rotation.z = -s * 0.46;
+    for (let f = 0; f < 4; f++) {
+      const joint = part(glove, 0, -0.093, (f - 1.5) * 0.027);
+      fingers.push({ joint, side: s });
+      joint.name = "Digit" + s + "." + f;
+      const length = [0.045, 0.05, 0.046, 0.037][f];
+      sculpt(joint, 0, -length / 2, 0, 0.016, length * 0.72, 0.014, cloth);
+      sculpt(joint, s * 0.008, -0.005, 0, 0.014, 0.016, 0.014, navy);
+      sculpt(
+        joint,
+        -s * 0.012,
+        -length - 0.009,
+        0,
+        0.014,
+        0.027,
+        0.013,
+        cloth,
+      ).rotation.z = -s * 0.85;
+    }
   }
   sculpt(torso, 0, 0.46, -0.207, 0.027, 0.051, 0.015, 0x67f3ee);
-  const art = document.createElement("canvas");
-  art.width = 512;
-  art.height = 768;
-  const ctx = art.getContext("2d")!;
-  ctx.fillStyle = female ? "#311131" : "#091733";
-  ctx.fillRect(0, 0, 512, 768);
-  ctx.strokeStyle = female ? "#ff9955" : "#37e5ff";
-  function path(points: number[][], width: number) {
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    for (const [x, y] of points) ctx.lineTo(x, y);
-    ctx.stroke();
+  const parts: T.Mesh[] = [];
+  hero.traverse((n) => {
+    if (n instanceof T.Mesh) parts.push(n);
+  });
+  torso.scale.x = female ? 0.88 : 1.05;
+  head.name = "Neck";
+  head.scale.set(female ? 0.96 : 0.84, 0.86, 0.89);
+  if (female) {
+    for (const leg of legs) leg.scale.x = 0.94;
+    for (const arm of arms) arm.scale.set(0.91, 1, 0.92);
   }
-  for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.translate(256, 0);
-    ctx.scale(side, 1);
-    path(
-      [
-        [0, 0],
-        [234, 8],
-        [234, 745],
-        [0, 745],
-      ],
-      10,
-    );
-    path(
-      [
-        [0, 440],
-        [137, 255],
-        [0, 69],
-      ],
-      9,
-    );
-    path(
-      [
-        [0, 350],
-        [72, 254],
-        [0, 152],
-      ],
-      15,
-    );
-    path(
-      [
-        [0, 500],
-        [213, 202],
-        [213, 714],
-        [0, 714],
-      ],
-      3,
-    );
-    path(
-      [
-        [0, 287],
-        [24, 255],
-        [0, 219],
-      ],
-      12,
-    );
-    ctx.restore();
-  }
-  const tex = new T.CanvasTexture(art);
-  tex.colorSpace = T.SRGBColorSpace;
+  bindSuit(hero, parts, joints);
+  const tex = mantle(female);
   const cape = new T.Mesh(
     new T.PlaneGeometry(1, 1, 24, 22),
     new T.MeshStandardMaterial({
       map: tex,
       side: T.DoubleSide,
-      roughness: 0.78,
+      roughness: 0.54,
+      metalness: 0.18,
     }),
   );
   cape.frustumCulled = false;
   torso.add(cape);
 
   const assemble = buildArmor(female, torso, head, arms, elbows, legs, knees);
-  torso.scale.x = female ? 0.86 : 1.1;
-  head.scale.set(female ? 1.02 : 0.89, 0.94, 0.95);
-  if (female) {
-    for (const leg of legs) leg.scale.x = 0.93;
-    for (const arm of arms) arm.scale.set(0.89, 0.98, 0.9);
-  }
-  let lean = 0;
+  let lean = 0,
+    stride = 0,
+    afloat = 0,
+    cast = 0;
   function pose(
     t: number,
     running: boolean,
@@ -322,33 +309,72 @@ export function makeHero(female: boolean) {
     dt: number,
     hover: boolean,
     assembly = 5,
+    land = 0,
+    dive = 0,
+    casting = false,
+    carrying = false,
   ) {
     assemble(t, assembly);
     const clothDrop = T.MathUtils.smoothstep(assembly, 1.98, 2.8);
     cape.visible = clothDrop > 0;
+    stride = T.MathUtils.damp(stride, running ? 1 : 0, 12, dt);
+    afloat = T.MathUtils.damp(afloat, hover ? 1 : 0, 7, dt);
+    cast = T.MathUtils.damp(cast, casting ? 1 : 0, 12, dt);
     const beat = Math.sin(t * 12);
+    torso.rotation.y =
+      -stride * beat * 0.21 + 0.025 * Math.sin(t * 1.6) - 0.3 * cast;
+    torso.rotation.z = 0.028 * stride * beat;
+    for (const { joint, side } of fingers)
+      joint.rotation.z =
+        -side * (0.35 + stride * 0.85 + lean * 0.48 - cast * 0.3);
+
     lean = T.MathUtils.damp(lean, fly ? 1 : 0, 7, dt);
     torso.position.y =
-      1 + (running ? 0.038 * Math.abs(beat) : 0.008 * Math.sin(t * 3));
-    torso.rotation.x = -lean * 0.91 - (running ? 0.18 : 0);
-    head.rotation.x = lean * 0.8;
-    head.rotation.y = 0.075 * Math.sin(t * 1.7);
+      1 + (0.031 * stride * Math.abs(beat) + 0.007 * Math.sin(t * 2.4));
+    torso.rotation.x = -lean * 0.91 - stride * 0.17;
+    head.rotation.x = lean * 0.82 - 0.052 + 0.021 * Math.cos(t * 2.4);
+    head.rotation.y = 0.07 * Math.sin(t * 1.7) - torso.rotation.y * 0.66;
 
     legs.forEach((leg, i) => {
       const side = i * 2 - 1;
       leg.rotation.x =
-        -lean * (0.85 + side * 0.15) +
-        (running ? side * beat * 0.66 : hover ? i * 0.42 : side * 0.103);
-      leg.rotation.z = side * 0.103;
-      knees[i].rotation.x = running
-        ? -0.88 * Math.max(0, Math.cos(t * 12) * side)
-        : hover
-          ? -0.42
-          : -0.06;
+        -lean * (0.85 + side * 0.115) +
+        side * beat * 0.74 * stride +
+        afloat * (i ? 0.45 : 0.08) +
+        side * 0.075 * (1 - stride);
+      leg.rotation.z = side * (0.102 + 0.033 * afloat);
+      knees[i].rotation.x =
+        -1.12 * Math.max(0, Math.cos(t * 12) * side) * stride -
+        0.48 * afloat -
+        0.09;
       arms[i].rotation.z =
-        side * ((assembly < 3.6 ? 0.37 : 0.219) + lean * 1.12);
-      arms[i].rotation.x = running ? -side * beat * 0.65 : -0.14;
-      elbows[i].rotation.x = running ? 0.89 : 0.24;
+        side *
+        ((assembly < 3.6 ? 0.42 : 0.18) +
+          0.05 * afloat +
+          0.025 * Math.sin(t * 2.4) +
+          lean * (i ? 0.31 : 0.52) +
+          0.24 * Number(carrying && !i));
+      arms[i].rotation.x =
+        -side * beat * 0.87 * stride -
+        0.14 +
+        lean * (i ? 2.96 : -0.18) +
+        0.1 * afloat;
+      elbows[i].rotation.x = 0.29 + 0.88 * stride - 0.24 * lean + 0.12 * afloat;
+      if (i) {
+        arms[i].rotation.x += cast * 1.4 * (1 - lean);
+        elbows[i].rotation.x += cast * 0.12;
+      }
+    });
+    // Compress the hips and bend both knees as the landing shock dissipates.
+    torso.position.y -= 0.36 * land;
+    torso.rotation.x -= 0.57 * land + 0.46 * dive;
+    head.rotation.x += 0.4 * land + 0.22 * dive;
+    legs.forEach((leg, i) => {
+      leg.position.y = 0.975 - 0.36 * land;
+      leg.rotation.x += land * (i ? 1.18 : 0.53);
+      knees[i].rotation.x -= land * 1.64;
+      arms[i].rotation.x += land * (i ? 0.7 : -0.62);
+      arms[i].rotation.z += (i ? 1 : -1) * 0.62 * dive;
     });
     const pos = cape.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -356,18 +382,21 @@ export function makeHero(female: boolean) {
         k = (Math.floor(i / 25) / 22) * clothDrop;
       const wave = Math.sin(u * 16 + t * 2.7 - k * 5);
       const x =
-        u * (0.314 + k * (0.36 + lean * 0.93)) +
-        k * k * (0.36 + 0.18 * Math.sin(t * 2)) * (1 - lean);
+        u * (0.278 + k * (0.31 + lean * 0.67)) +
+        k *
+          k *
+          ((female ? 0.32 : -0.32) + 0.115 * Math.sin(t * 2)) *
+          (1 - lean);
       const y =
         0.595 -
         k * (1.44 - lean * 0.15 - (running ? 0.22 : 0)) +
         0.075 * k * wave +
         0.11 * k * u * u +
-        0.115 * k ** 5 * Math.cos(u * 15.7);
+        0.057 * k ** 5 * Math.cos(u * 15.7);
       const z =
         0.13 +
         k * (0.51 + (running ? 0.58 : 0) + lean * 0.32) +
-        0.046 * wave +
+        (0.029 + 0.047 * k) * wave +
         0.105 * k * Math.sin(t * 4 - k * 4);
       pos.setXYZ(i, x, y, z);
     }

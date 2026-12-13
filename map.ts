@@ -1,4 +1,5 @@
-import { coastX, destinations } from "./city";
+import { bay, seaEdge } from "./bay";
+import { coastStart, coastEnd, coastX, destinations } from "./city";
 import type { Vector3 } from "three";
 import { save, persist } from "./platform";
 type Point = [string, number, number, string, number?, number?];
@@ -11,7 +12,14 @@ const atlasPoints: Point[] = [
     destinations.bridge.x,
     destinations.bridge.z,
   ],
-  ["Marine Drive", -26, 153, "Back Bay"],
+  [
+    "Marine Drive",
+    -26,
+    153,
+    "Back Bay",
+    destinations.marine.x,
+    destinations.marine.z,
+  ],
   ["Worli skyline", -18, 72, "Worli", -9, 10],
   ["National Park", 52, -157, "Sanjay Gandhi National Park"],
   ["Film City", 11, -99, "Goregaon East"],
@@ -93,7 +101,7 @@ export function setupMap(
   live.push(
     ["Worli", 0, 0, "Starting district", 0, 1],
     ["Hospital", 2, -47, "Worli Hospital", 2, -47],
-    ["Marine Drive", 0, 185, "Waterfront", 0, 185],
+
     ["Market", 10, 12, "Worli Market", 10, 12],
     ["Launch roof", 0, 40, "Starting rooftop", 0, 40],
   );
@@ -142,11 +150,11 @@ export function setupMap(
       const baseY = h * 0.5;
       unit =
         Math.min(
-          (h - (portrait ? 210 : 66)) / 1180,
+          (h - (portrait ? 210 : 66)) / 1490,
           (w - (portrait ? 65 : 230)) / 780,
         ) * zoom;
       ox = baseX - x * unit;
-      oy = baseY - (y + 58) * unit;
+      oy = baseY - (y - 93) * unit;
       c.save();
       c.translate(ox, oy);
       c.scale(unit, unit);
@@ -156,7 +164,7 @@ export function setupMap(
       c.font = "bold 15px Barlow,Arial";
       c.textBaseline = "middle";
       for (const [i, [name, a, b]] of live.entries()) {
-        if (i > 7 && zoom < 1.65) continue;
+        if (i > 8 && i !== 14 && zoom < 1.65) continue;
         const px = ox + a * unit,
           py = oy + b * unit,
           tw = c.measureText(name).width + 22;
@@ -459,7 +467,7 @@ export function setupMap(
     if (!atlas) {
       zoom = 4;
       x = player.x;
-      y = player.z - 58;
+      y = player.z + 93;
       draw();
       return;
     }
@@ -486,9 +494,12 @@ function drawStreets(c: CanvasRenderingContext2D, unit: number) {
     c.fillStyle = color;
     c.fillRect(a, b, width, height);
   }
-  block(-27, -530, 442, 205, "#27465b");
-  block(-27, -325, 262, 235, "#2b5261");
-  block(-15, -90, 130, 428, "#306067");
+  block(-14, -835, 398, 300, "#285757");
+  block(-14, -536, 435, 211, "#27465b");
+  block(-27, -325, 363, 235, "#2b5261");
+  block(-15, -90, 352, 428, "#306067");
+  for (let z = 90; z < 338; z += 2)
+    block(seaEdge(z), z, 35 - seaEdge(z), 2.1, "#306067");
   block(-15, 338, 190, 310, "#305763");
   block(-15, 338, 29, 310, "#207368");
   for (let j = -310; j < 640; j += 24) {
@@ -508,7 +519,16 @@ function drawStreets(c: CanvasRenderingContext2D, unit: number) {
   }
   road(
     [
+      [270, -753],
+      [270, 283],
+    ],
+    "#bb84c7",
+    6,
+  );
+  road(
+    [
       [0, 644],
+      ...Array.from({ length: 63 }, (_, i) => [bay(338 - 4 * i), 338 - i * 4]),
       [0, -90],
       [-22, -120],
       [-22, -330],
@@ -526,7 +546,10 @@ function drawStreets(c: CanvasRenderingContext2D, unit: number) {
     11,
   );
   road(
-    Array.from({ length: 101 }, (_, i) => [coastX(85 + i * 5), 85 + i * 5]),
+    Array.from({ length: 1 + (coastEnd - coastStart) / 5 }, (_, i) => [
+      coastX(coastStart + i * 5),
+      coastStart + i * 5,
+    ]),
     "#ffba63",
     13,
   );

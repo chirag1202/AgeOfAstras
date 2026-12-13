@@ -1,3 +1,4 @@
+import { seaEdge, roadX } from "./bay";
 import * as T from "three";
 
 export const destinations = {
@@ -8,6 +9,14 @@ export const destinations = {
   bridge: { x: -165, z: -178, y: 58, name: "Sea Link" },
   antilia: { x: -24, z: 93, y: 49, name: "Antilia" },
   gateway: { x: 80, z: 261, y: 16, name: "Gateway of India" },
+  borivali: { x: 270, z: -660, y: 2.4, name: "Borivali station" },
+  churchgate: { x: 270, z: 232, y: 2.4, name: "Churchgate" },
+  skycity: { x: 102, z: -605, y: 37, name: "Sky City" },
+  necklace: { x: -36, z: 138, y: 17, name: "Queen’s Necklace" },
+  marine: { x: 8, z: 183, y: 2.3, name: "Marine Drive" },
+  cafes: { x: roadX(293, 7), z: 293, y: 3.3, name: "Colaba cafés" },
+  worli: { x: 165, z: 89, y: 39, name: "World Towers" },
+  rajabai: { x: 204, z: 211, y: 32, name: "Rajabai Clock Tower" },
 };
 export const bridgeAngle = Math.atan(0.6);
 export const bridgeLength = 340 * Math.hypot(1, 0.6);
@@ -25,36 +34,55 @@ export function overBridge(x: number, z: number) {
   const u = (a + 0.6 * b) / 1.36;
   return u >= -6 && u <= 341 && Math.abs(b - 0.6 * a) < 8;
 }
+
+export const coastStart = 45,
+  coastEnd = 585;
 export function coastX(z: number) {
-  return -10 - 74 * Math.sin(((z - 85) * Math.PI) / 500);
-}
-export function coastYaw(z: number) {
-  return Math.atan(
-    ((-74 * Math.PI) / 500) * Math.cos(((z - 85) * Math.PI) / 500),
+  const t = z - coastStart;
+  return (
+    -10 -
+    74 * Math.sin((t * Math.PI) / (coastEnd - coastStart)) -
+    32 * Math.sin(Math.PI * Math.min(1, t / 300)) ** 2
   );
 }
+export function coastYaw(z: number) {
+  return Math.atan((coastX(z + 0.1) - coastX(z - 0.1)) * 5);
+}
 export function coastal(z: number, x: number) {
-  return z >= 85 && z <= 585 && Math.abs(x - coastX(z)) < 8.5;
+  return (
+    z >= coastStart &&
+    z <= coastEnd &&
+    Math.abs(x - coastX(z)) * Math.cos(coastYaw(z)) < 8.5
+  );
 }
 export function land(x: number, z: number) {
   return (
     coastal(z, x) ||
-    (x >= -14 && z >= -90 && z <= 648 && x <= (z > 338 ? 174 : 114))
+    (x >= seaEdge(z) &&
+      z >= -835 &&
+      z <= 648 &&
+      x <= (z > 338 ? 174 : z < -536 ? 384 : z < -328 ? 420 : 336))
   );
 }
 export function district(x: number, z: number) {
   if (coastal(z, x)) return "COASTAL ROAD";
+  if (z < -536 && x >= -14) return x < 186 ? "BORIVALI · SKY CITY" : "BORIVALI";
+  if (x > 185 && z > 110 && z < 320) return "CHURCHGATE";
   if (z <= -325 && x >= -14) return "MUMBAI AIRPORT";
   if (z < -90 && x >= -14) return "SANTACRUZ";
   if (overBridge(x, z)) return "SEA LINK";
+  if (z > 105 && z < 300 && x < seaEdge(z) && x > coastX(z) + 10)
+    return "BACK BAY";
   if (!land(x, z)) return "ARABIAN SEA";
   if (z > 338) return "OCEAN PROMENADE";
+  if (z > 98 && z < 277 && x < roadX(z, 38)) return "MARINE DRIVE";
   if (z > 246) return "COLABA";
   if (z > 170) return "MARINE DRIVE";
   if (z > 89) return "CUMBALLA HILL";
   return "WORLI";
 }
 
+export const gridPower = { value: 1 };
 const lightClock = { value: 0 };
 export function updateWindows(seconds: number) {
   lightClock.value = seconds;
@@ -63,8 +91,9 @@ export function updateWindows(seconds: number) {
 function windows(material: T.MeshStandardMaterial) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uClock = lightClock;
+    shader.uniforms.uPower = gridPower;
     shader.fragmentShader =
-      "uniform float uClock;\n" +
+      "uniform float uClock,uPower;\n" +
       shader.fragmentShader.replace(
         "#include <emissivemap_fragment>",
         `
@@ -73,13 +102,14 @@ function windows(material: T.MeshStandardMaterial) {
  float phase=fract(sin(dot(bay,vec2(39.234,67.62)))*117.77);
  float on=smoothstep(.91,.96,sin(phase*154.+uClock*(.13+.18*phase)));
  totalEmissiveRadiance+=vec3(.68,.35,.125)*on*step(.23,fract(vMapUv.y*32.))*step(.10,fract(vMapUv.x*32.));
+ float live=step(phase,uPower);totalEmissiveRadiance*=live;diffuseColor.rgb*=mix(.13,1.,live);
  `,
       );
   };
   return material;
 }
 // Window bays share a facade atlas. Each floor has its own lighting pattern.
-function facade(variant: number) {
+export function facade(variant: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 1024;
@@ -111,7 +141,7 @@ function facade(variant: number) {
     }
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
   return windows(
     new T.MeshStandardMaterial({
       map,
@@ -325,28 +355,11 @@ export function architecture(
     }
   }
   // South Mumbai is compressed into a walkable waterfront south of Worli.
-  rect(50, -1, 214, 130, 2, 248, 0x666477);
-  rect(0, 0.022, 214, 13, 0.044, 248, 0x303447);
-  rect(-14, 0.35, 214, 0.65, 0.7, 248, 0xd9c29b);
-  for (let i = 92; i < 337; i += 4) {
-    rect(0, 0.07, i, 0.14, 0.02, 2, 0xffda8e);
-    for (const s of [-1, 1]) rect(s * 6, 0.064, i, 0.13, 0.02, 4, 0xfff8d1);
-    if (i % 12 === 0) {
-      line(V(-7, 0, i), V(-7, 5.5, i), 0.09, 0x302c38);
-      rect(-6.7, 5.48, i, 1.28, 0.15, 0.32, 0xffcf78, true);
-      tree(-11, i);
-    }
-  }
-  for (const z of [106, 187, 249, 276, 324]) {
-    rect(56, 0.034, z, 111, 0.069, 10, 0x373c50);
-    for (let x = 8; x < 108; x += 5)
-      rect(x, 0.076, z, 2, 0.023, 0.13, 0xffddab);
-  }
   for (let z = 117; z < 327; z += 22) {
     for (let x = 20; x < 110; x += 22) {
       if (
         [106, 187, 249, 276, 324].some((a) => Math.abs(a - z) < 10) ||
-        (x === 20 && z < 171) ||
+        x === 20 ||
         (z > 260 && x > 47)
       )
         continue;
@@ -359,7 +372,7 @@ export function architecture(
       );
     }
   }
-  for (let z = -75; z < 314; z += 9) {
+  for (let z = -75; z < 90; z += 9) {
     if (Math.abs(z + 20) > 7 && Math.abs(z - 276) > 7)
       tree(z < 90 ? 30 : 11, z);
   }

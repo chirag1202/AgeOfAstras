@@ -1,3 +1,4 @@
+import { deck } from "./surfaces";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Block, Wall } from "./city";
@@ -222,6 +223,7 @@ export function buildAirport(scene: T.Scene, walls: Wall[], rect: Block) {
   const jets = [0x208888, 0xda4430, 0xe7a742, 0x3863ce, 0xc74625].map(
     (c, i) => {
       const mesh = airliner(c, i < 2);
+      mesh.userData.moving = true;
       scene.add(mesh);
       return mesh;
     },
@@ -265,5 +267,10 @@ export function buildAirport(scene: T.Scene, walls: Wall[], rect: Block) {
       jet.rotation.set(0, angle, -0.015, "YXZ");
       jet.rotateX(-0.18);
     }
+    jets.forEach((jet, i) => {
+      const { x, y, z } = jet.position;
+      deck(500 + i, x, y + 1.48, z, 17, 2.13, jet.rotation.y);
+      deck(510 + i, x, y, z, 4, 21, jet.rotation.y);
+    });
   };
 }
