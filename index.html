@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Age of Astras · Mumbai</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="choosing">
+    <div id="selection">
+      <div id="titles">
+        <div class="eyebrow">AGE OF ASTRAS</div>
+        <h1>Choose your hero</h1>
+      </div>
+      <div id="choices">
+        <button id="veer"><small>MALE</small><b>Veer</b><span>›</span></button>
+        <button id="tara">
+          <small>FEMALE</small><b>Tara</b><span>›</span>
+        </button>
+      </div>
+      <div id="suiting" hidden>
+        <small id="suitName"></small>
+        <div><div id="bar"></div></div>
+        <button id="skip">Skip</button>
+      </div>
+    </div>
+    <div id="world"></div>
+    <div class="shade"></div>
+    <header>
+      <div class="brand">
+        <span class="crest">◈</span>AGE <em>OF</em> ASTRAS
+      </div>
+      <div class="buttons">
+        <button
+          id="phoneBtn"
+          title="Phone (P)"
+          aria-expanded="false"
+          aria-label="Open phone"
+        >
+          <i data-lucide="smartphone"></i>
+        </button>
+        <button id="view" title="Switch view (V)" aria-label="Switch camera">
+          <i data-lucide="scan-eye"></i>
+        </button>
+        <button id="audio" title="Sound" aria-label="Toggle sound">
+          <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
+        </button>
+        <button id="mapBtn" title="Mumbai map (M)" aria-label="Mumbai map">
+          <i data-lucide="map"></i>
+        </button>
+        <button id="pause" title="Pause (Esc)" aria-label="Pause">
+          <i data-lucide="pause"></i>
+        </button>
+      </div>
+    </header>
+    <div id="compass">
+      <div id="ticks"></div>
+      <b>▴</b>
+    </div>
+    <div id="location">
+      <i data-lucide="map-pin"></i> <b id="area">WORLI</b>
+      <span> / </span> MUMBAI
+    </div>
+    <div id="target">
+      <div><i data-lucide="plus"></i></div>
+      <strong></strong>
+    </div>
+    <div
+      id="health"
+      role="meter"
+      aria-label="Health"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="100"
+    >
+      <b>✚</b>
+      <div><div id="hpFill"></div></div>
+      <strong id="hpNumber">100</strong>
+    </div>
+    <div id="impact"></div>
+    <div id="objective">
+      <small id="chapter">01 &nbsp; / &nbsp; THE SECOND ALERT</small>
+      <h1 id="goal">Reach Worli Hospital</h1>
+      <p id="detail"></p>
+    </div>
+    <button id="radar" aria-label="Expand navigation map">
+      <canvas width="240" height="240"></canvas>
+    </button>
+    <aside id="phone" hidden>
+      <div class="status">
+        <span id="phoneArea">WORLI</span><span>▂▄▆ &nbsp; 5G</span
+        ><button id="dismiss" aria-label="Close phone">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <small>CITY DISPATCH</small>
+      <h3 id="dispatch"></h3>
+      <p id="brief"></p>
+      <strong id="progress"></strong>
+      <div class="telemetry">
+        <span id="flightMode"></span><span id="height"></span>
+      </div>
+      <button id="dispatchMap">
+        Open Mumbai map <i data-lucide="map"></i>
+      </button>
+    </aside>
+    <div id="actions">
+      <div id="flight">
+        <span id="altitude"></span>
+        <button id="fly" title="Toggle flight (F)" aria-label="Toggle flight">
+          <i data-lucide="bird"></i>
+        </button>
+        <button id="rise" aria-label="Ascend">
+          <i data-lucide="chevron-up"></i>
+        </button>
+        <button id="drop" aria-label="Descend">
+          <i data-lucide="chevron-down"></i>
+        </button>
+      </div>
+      <button id="jump" class="touch" aria-label="Jump or glide">
+        <i data-lucide="feather"></i>
+      </button>
+      <div id="power">
+        <div><b>Varunastra</b><small id="state">READY</small></div>
+        <button id="cast" aria-label="Varunastra">
+          <i data-lucide="waves"></i>
+        </button>
+      </div>
+    </div>
+    <div id="stick" class="touch"><div></div></div>
+    <footer>
+      <kbd>WASD</kbd> Move <kbd>Drag</kbd> Look <kbd id="spaceKey">Space</kbd>
+      <span id="controls">Jump / glide</span> <kbd>F</kbd>
+      <span id="flightKey">Fly</span> <kbd>V</kbd> View <kbd>M</kbd> Map
+      <kbd>P</kbd> Phone
+    </footer>
+    <div id="notice"></div>
+    <button id="retry" hidden>Retry</button>
+    <section id="menu" hidden>
+      <article>
+        <small>AGE OF ASTRAS</small>
+        <h2>Paused</h2>
+        <p>
+          Use the bird button to fly. Hold the arrows to climb or descend. On a
+          keyboard use F, Space and Shift.
+        </p>
+        <button id="resume">Resume</button
+        ><button id="change">Change hero</button
+        ><button id="roof">Return to rooftop</button
+        ><button id="replay">Replay mission</button>
+      </article>
+    </section>
+    <section id="map" hidden>
+      <canvas id="chart"></canvas>
+      <div class="mapTitle">
+        <small>WEST COAST &nbsp; / &nbsp; INDIA</small>
+        <h2>Mumbai</h2>
+        <button id="atlas">City atlas</button>
+        <div class="tours">
+          <small>FLY TO</small><button id="tour-bridge">Sea Link</button
+          ><button id="tour-antilia">Antilia</button
+          ><button id="tour-gateway">Gateway of India</button
+          ><button id="tour-airport">Airport</button
+          ><button id="tour-coast">Coastal Road</button
+          ><button id="tour-house">Ocean House</button
+          ><button id="tour-villa">Palm Villa</button>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="close" aria-label="Close map">
+          <i data-lucide="x"></i></button
+        ><button id="zoom" aria-label="Zoom in">+</button
+        ><button id="out" aria-label="Zoom out">−</button
+        ><button id="center" aria-label="Center map">
+          <i data-lucide="locate-fixed"></i>
+        </button>
+      </div>
+      <button id="fit">Full map</button>
+      <div class="mapInfo" hidden>
+        <small id="district">WORLI · OPEN</small>
+        <h3 id="place">Worli waterfront</h3>
+        <p id="info">Select a landmark · Drag to explore</p>
+        <button id="go" hidden>Fly here</button
+        ><button id="pin" hidden>Set waypoint</button>
+      </div>
+    </section>
+    <div id="loading">AGE OF ASTRAS</div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
