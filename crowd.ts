@@ -1,3 +1,4 @@
+import { stageFlight, stageTexture } from "./warmup";
 import * as T from "three";
 import { loadPerson } from "./civilian";
 import { streetWear } from "./wardrobe";
@@ -153,7 +154,7 @@ export function createCrowd(scene: T.Scene, camera: T.Camera) {
   const plane = new T.Frustum(),
     vp = new T.Matrix4(),
     bounds = new T.Sphere(new T.Vector3(), 1.18);
-  const small = matchMedia("(pointer:coarse)").matches;
+  const small = navigator.maxTouchPoints > 0 || matchMedia("(pointer:coarse)").matches;
   let renderer: T.WebGLRenderer;
   let time = 0;
   function begin(t: number, r: T.WebGLRenderer) {
@@ -173,17 +174,20 @@ export function createCrowd(scene: T.Scene, camera: T.Camera) {
     speed: number,
     vendor = false,
     across = false,
+    lane = across ? z : x,
   ) {
     bounds.center.set(x, 1, z);
     if (!plane.intersectsSphere(bounds)) return;
     const dist = camera.position.distanceToSquared(bounds.center);
     if (dist > 160 ** 2) return;
-    const seed = (i * 71 + Math.round((across ? z : x) * 5) * 13 + 4096) >>> 0;
+    // A curved road changes the walker's world X on every step. Keep
+    // wardrobe, stride and build tied to the original lane instead.
+    const seed = (i * 71 + Math.round(lane * 5) * 13 + 4096) >>> 0;
     let id = 0;
     // Keep opposing lanes visually varied even when the same outfit repeats.
     if (!vendor)
       id = [0, 4, 1, 2, 0, 5, 3, 2, 4, 0, 1, 6, 4, 3, 2, 1, 0][
-        (i + Math.floor((across ? 0 : x) / 50) * 3 + 17) % 17
+        (i + Math.floor((across ? 0 : lane) / 50) * 3 + 17) % 17
       ];
     const outfit = id;
     if (dist > (small ? 34 : 61) ** 2) id = id % 2;
@@ -197,6 +201,9 @@ export function createCrowd(scene: T.Scene, camera: T.Camera) {
             const model = bake(g);
             batches[key] = batch(model);
             batches[key].mesh.name = variants[key - 2];
+            stageFlight(batches[key].mesh);
+            for (const texture of [model.mat.map, model.mat.normalMap, model.mat.roughnessMap])
+              if (texture) stageTexture(texture);
             if (key === 3) {
               // In the pinned hiker v1 LOD1 index buffer these two runs are the
               // detached pack and straps. Preserve the original for other walkers.
@@ -211,7 +218,10 @@ export function createCrowd(scene: T.Scene, camera: T.Camera) {
               batches[7].mesh.name = "Draped commuter";
             }
           })
-          .catch((e) => console.warn("Using local wardrobe", e));
+          .catch((e) => {
+            console.warn("Using local wardrobe", e);
+            setTimeout(() => queue.delete(key), 30000);
+          });
       }
       id %= 2;
     }
@@ -251,11 +261,22 @@ export function createCrowd(scene: T.Scene, camera: T.Camera) {
   }
   function finish() {
     carts.forEach(([x, z], i) => walk(i, x + 0.36, z, 1, 0, true));
-    shadow.instanceMatrix.needsUpdate = true;
+    shadow.visible = shadow.count > 0;
+    if (shadow.visible) {
+      shadow.instanceMatrix.clearUpdateRanges();
+      shadow.instanceMatrix.addUpdateRange(0, shadow.count * 16);
+      shadow.instanceMatrix.needsUpdate = true;
+    }
     for (const b of [...batches, ...layers]) {
       if (!b) continue;
       b.mesh.visible = b.mesh.count > 0;
       if (!b.mesh.visible) continue;
+      b.mesh.instanceMatrix.clearUpdateRanges();
+      b.mesh.instanceColor!.clearUpdateRanges();
+      b.phase.clearUpdateRanges();
+      b.mesh.instanceMatrix.addUpdateRange(0, b.mesh.count * 16);
+      b.mesh.instanceColor!.addUpdateRange(0, b.mesh.count * 3);
+      b.phase.addUpdateRange(0, b.mesh.count);
       b.mesh.instanceMatrix.needsUpdate = true;
       b.mesh.instanceColor!.needsUpdate = true;
       b.phase.needsUpdate = true;

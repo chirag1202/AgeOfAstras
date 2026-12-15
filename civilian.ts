@@ -1,3 +1,4 @@
+import { stageFlight, stageTexture } from "./warmup";
 import { loadModel } from "./models";
 import * as T from "three";
 
@@ -31,6 +32,7 @@ export function createCivilian(
   contact.scale.x = 0.72;
   contact.position.y = 0.009;
   root.add(contact);
+  if (id === "kabir") stageFlight(contact);
   const legacy =
     import.meta.env.DEV &&
     new URLSearchParams(location.search).get("civilian") === "legacy";
@@ -108,6 +110,12 @@ export function createCivilian(
       if (m instanceof T.SkinnedMesh) {
         m.castShadow = true;
         m.receiveShadow = true;
+        if (id === "kabir") {
+          stageFlight(m);
+          const mat = m.material as T.MeshStandardMaterial;
+          for (const texture of [mat.map, mat.normalMap, mat.roughnessMap])
+            if (texture) stageTexture(texture);
+        }
       }
     });
     animate = (pose, dt) => {
@@ -123,11 +131,17 @@ export function createCivilian(
     root.add(rig);
     fallback.visible = false;
   }
-  function update(pose: Pose, dt: number) {
+  function prepare() {
     if (!requested && !legacy) {
       requested = true;
-      load().catch((err) => console.warn(name + " using simple model", err));
+      load().catch((err) => {
+        console.warn(name + " using simple model", err);
+        setTimeout(() => (requested = false), 30000);
+      });
     }
+  }
+  function update(pose: Pose, dt: number) {
+    prepare();
     contact.visible = pose !== "carry";
     root.userData.pose = pose;
     animate?.(pose, dt);
@@ -168,7 +182,7 @@ export function createCivilian(
                   : "look_around";
     update(pose, dt);
   }
-  return { root, promenade, update };
+  return { root, promenade, update, prepare };
 }
 
 export function loadPerson(renderer: T.WebGLRenderer, id: string) {

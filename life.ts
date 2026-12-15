@@ -191,6 +191,9 @@ export function cityLife(scene: T.Scene, camera: T.Camera) {
         z,
         cycle < len ? 1 : -1,
         1.03 + (i % 5) * 0.15,
+        false,
+        false,
+        x,
       );
     }
     for (let i = 0; i < 32; i++) {
@@ -220,6 +223,7 @@ export function cityLife(scene: T.Scene, camera: T.Camera) {
           speed,
           false,
           true,
+          z,
         );
       }
     }

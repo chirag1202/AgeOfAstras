@@ -204,6 +204,7 @@ export function architecture(
   scene.add(foliageBatch);
   foliageBatch.count = 0;
   foliageBatch.castShadow = true;
+  foliageBatch.userData.cellSize = 120;
   const node = new T.Object3D();
   function leaves(x: number, y: number, z: number, size: number) {
     node.position.set(x, y, z);
@@ -301,6 +302,9 @@ export function architecture(
     walls.push({ x, z, w: 2 * r, d: 1.87 * r, h: h + 0.15 });
   }
   crown.side = T.DoubleSide;
+  // Same UVs and taper per style. Scale separate roof and wall instances
+  // instead of submitting two draw calls per building on the skyline.
+  const towers = new Map<number, T.Matrix4[]>();
   function tower(
     x: number,
     z: number,
@@ -315,21 +319,15 @@ export function architecture(
     }
     const sides = [40, 8, 6][style];
     const taper = style === 0 ? 0.84 : 1;
-    const shell = place(
-      new T.CylinderGeometry(r * taper, r, h, sides),
-      skins[style],
-      x,
-      h / 2,
-      z,
-    );
-    shell.rotation.y = Math.PI / sides;
-    place(
-      new T.CylinderGeometry(r * taper + 0.25, r * taper + 0.25, 0.85, sides),
-      crown,
-      x,
-      h,
-      z,
-    ).rotation.y = shell.rotation.y;
+    for (const roof of [false, true]) {
+      const key = style * 2 + Number(roof);
+      const radius = roof ? r * taper + 0.25 : r;
+      const transform = new T.Matrix4().makeRotationY(Math.PI / sides);
+      transform.scale(new T.Vector3(radius, roof ? 0.85 : h, radius));
+      transform.setPosition(x, roof ? h : h / 2, z);
+      if (!towers.has(key)) towers.set(key, []);
+      towers.get(key)!.push(transform);
+    }
     if (solid) walls.push({ x, z, w: 1.89 * r, d: 1.89 * r, h: h + 0.26 });
     const step = style === 0 ? Math.PI / 8 : (2 * Math.PI) / sides;
     for (let a = Math.PI / sides; a < Math.PI * 2; a += step) {
@@ -631,5 +629,15 @@ export function architecture(
       0.54,
       0x60584d,
     );
+  }
+  for (const [key, transforms] of towers) {
+    const style = Math.floor(key / 2), roof = key % 2;
+    const geometry = new T.CylinderGeometry(
+      !roof && style === 0 ? 0.84 : 1, 1, 1, [40, 8, 6][style],
+    );
+    const batch = new T.InstancedMesh(geometry, roof ? crown : skins[style], transforms.length);
+    transforms.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
+    batch.castShadow = batch.receiveShadow = true;
+    scene.add(batch);
   }
 }

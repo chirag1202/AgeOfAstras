@@ -1,3 +1,4 @@
+import { stageFlight } from "./warmup";
 import * as T from "three";
 import { seaEdge } from "./bay";
 import { indexSurfaces, deck } from "./surfaces";
@@ -85,6 +86,7 @@ export function bayRescue(scene: T.Scene) {
   );
   water.frustumCulled = false;
   pier.add(water);
+  stageFlight(water);
   const drops = new T.InstancedMesh(
     new T.IcosahedronGeometry(1, 0),
     new T.MeshBasicMaterial({

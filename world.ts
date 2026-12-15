@@ -1,3 +1,5 @@
+import { stageTexture } from "./warmup";
+import { batchBoxes, splitBatch } from "./batches";
 import { indexSurfaces, deck } from "./surfaces";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { seafront } from "./seafront";
@@ -39,7 +41,7 @@ function rand() {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 }
-const cube = new T.BoxGeometry();
+export const cube = new T.BoxGeometry();
 const matte = new T.MeshStandardMaterial({ roughness: 0.82 });
 export function box(
   parent: T.Object3D,
@@ -79,6 +81,9 @@ function batch(g: T.BufferGeometry, count: number, lit = false) {
 }
 const shapes = batch(cube, 45000),
   lights = batch(cube, 29000, true);
+const windowCells = new T.Group();
+scene.add(windowCells);
+windowCells.add(lights);
 const rod = batch(new T.CylinderGeometry(1, 1, 1, 7), 2300);
 const helper = new T.Object3D(),
   color = new T.Color();
@@ -319,17 +324,11 @@ function building(
   for (let k = -w / 2; k <= w / 2; k += 3)
     rect(x + k, h / 2, z + d / 2 + 0.15, 0.22, h, 0.28, body);
 }
-function sign(
-  words: string,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  bg: string,
-  fg = "white",
-  angle = 0,
-) {
+const signFaces = new Map<string, T.MeshBasicMaterial>();
+function signFace(words: string, bg: string, fg: string) {
+  const key = JSON.stringify([words, bg, fg]);
+  const existing = signFaces.get(key);
+  if (existing) return existing;
   const canvas = document.createElement("canvas");
   canvas.width = 768;
   canvas.height = 128;
@@ -343,10 +342,26 @@ function sign(
   const map = new T.CanvasTexture(canvas);
   map.anisotropy = 4;
   map.colorSpace = T.SRGBColorSpace;
-  const plane = new T.Mesh(
-    new T.PlaneGeometry(w, h),
-    new T.MeshBasicMaterial({ map }),
-  );
+  const material = new T.MeshBasicMaterial({ map });
+  signFaces.set(key, material);
+  return material;
+}
+function sign(
+  words: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  bg: string,
+  fg = "white",
+  angle = 0,
+) {
+  const material = signFace(words, bg, fg);
+  // The first turn from the roof reveals the entire southern waterfront.
+  // Upload one sign per spare frame, after actor and tree programs.
+  if (z >= 40) stageTexture(material.map!, true);
+  const plane = new T.Mesh(new T.PlaneGeometry(w, h), material);
   plane.position.set(x, y, z);
   plane.rotation.y = angle;
   scene.add(plane);
@@ -417,9 +432,11 @@ function bridge() {
   }
 }
 
-const leafVertices: number[] = [],
-  leafShades: number[] = [];
+const canopy = new Map<number, { leafVertices: number[]; leafShades: number[] }>();
 function palm(x: number, z: number) {
+  const key = Math.floor(x / 84) * 1024 + Math.floor(z / 84);
+  if (!canopy.has(key)) canopy.set(key, { leafVertices: [], leafShades: [] });
+  const { leafVertices, leafShades } = canopy.get(key)!;
   const h = 6 + rand() * 3;
   line(v(x, 0, z), v(x + 0.5, h, z), 0.15, 0x50363a);
   for (let i = 0; i < 12; i++) {
@@ -454,19 +471,17 @@ function palm(x: number, z: number) {
   }
 }
 function addCanopy() {
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(leafVertices, 3),
-  );
-  geometry.setAttribute("color", new T.Float32BufferAttribute(leafShades, 3));
-  geometry.computeVertexNormals();
-  const tops = new T.Mesh(
-    geometry,
-    new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true }),
-  );
-  tops.castShadow = true;
-  scene.add(tops);
+  const material = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true });
+  for (const { leafVertices, leafShades } of canopy.values()) {
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute(leafVertices, 3));
+    geometry.setAttribute("color", new T.Float32BufferAttribute(leafShades, 3));
+    geometry.computeVertexNormals();
+    const tops = new T.Mesh(geometry, material);
+    tops.castShadow = true;
+    scene.add(tops);
+  }
+  canopy.clear();
 }
 function pavement(
   x: number,
@@ -620,12 +635,16 @@ export function buildCity() {
   promenade(rect, walls, sign, palm, building);
   updateBay = seafront(scene, walls, sign, weather);
   updateMumbai = expand(scene, rect, walls, sign, palm);
-  indexSurfaces([...blocks, ...scene.children.slice(firstStatic)]);
+  const staticNodes = [...blocks, ...scene.children.slice(firstStatic)];
+  indexSurfaces(staticNodes);
+  for (const mesh of staticNodes)
+    if (mesh instanceof T.InstancedMesh && mesh.userData.cellSize)
+      splitBatch(mesh, mesh.userData.cellSize);
   addCanopy();
   for (const m of blocks) {
     if (m.count > m.instanceMatrix.count)
       throw Error("City mesh capacity exceeded");
-    m.computeBoundingSphere();
+    splitBatch(m, 160);
   }
 }
 export const van = new T.Group();
@@ -699,6 +718,7 @@ for (const [radius, width, tone] of [
       van.add(wheel);
     }
 }
+batchBoxes(van, cube, beacon);
 export const flood = new T.Mesh(
   new T.PlaneGeometry(1, 1, 64, 32),
   new T.ShaderMaterial({
@@ -913,7 +933,7 @@ export function climate(
     .lerp(new T.Color(0x445468), r);
   fog.density = 0.0028 + r * 0.0019;
   gridPower.value = chapter === 2 ? Math.max(0.025, (relay - 1) / 3) : 1;
-  lights.visible = chapter !== 2;
+  windowCells.visible = chapter !== 2;
   rainField.visible = !indoors && r > 0.03;
   if (rainField.visible) {
     rainField.position.copy(camera.position);

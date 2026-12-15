@@ -39,6 +39,49 @@ export function halo(
   return sprite;
 }
 
+// Opaque armour parts use position/normal and environment lighting only.
+// Keep each assembly pivot independent, including the mirrored left side.
+// Group the plate edges, filled faces and seams by their actual material.
+function batchPanel(node: T.Group) {
+  const positions: number[] = [], normals: number[] = [];
+  const indices = new Map<T.Material, number[]>();
+  for (const mesh of [...node.children]) {
+    if (!(mesh instanceof T.Mesh)) continue;
+    const geometry: T.BufferGeometry = mesh.geometry;
+    const base = positions.length / 3;
+    mesh.updateMatrix();
+    geometry.applyMatrix4(mesh.matrix);
+    const { position, normal } = geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      positions.push(position.getX(i), position.getY(i), position.getZ(i));
+      normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+    }
+    const add = (material: T.Material, start: number, count: number) => {
+      if (!indices.has(material)) indices.set(material, []);
+      const list = indices.get(material)!;
+      for (let k = start; k < start + count; k++)
+        list.push(base + (geometry.index ? geometry.index.getX(k) : k));
+    };
+    if (Array.isArray(mesh.material)) {
+      for (const group of geometry.groups)
+        add(mesh.material[group.materialIndex!], group.start, group.count);
+    } else add(mesh.material, 0, geometry.index?.count ?? position.count);
+    node.remove(mesh);
+  }
+  if (!indices.size) return;
+  const geometry = new T.BufferGeometry(), order: number[] = [];
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+  const materials = [...indices.keys()];
+  materials.forEach((mat, i) => {
+    const list = indices.get(mat)!;
+    geometry.addGroup(order.length, list.length, i);
+    for (const k of list) order.push(k);
+  });
+  geometry.setIndex(order);
+  node.add(new T.Mesh(geometry, materials));
+}
+
 export function buildArmor(
   female: boolean,
   torso: T.Bone,
@@ -580,6 +623,7 @@ export function buildArmor(
       0.012,
     );
   halo(back, accent, 0.32, 0, 0.584, 0.26);
+  for (const { node } of pieces) batchPanel(node);
   return (t: number, assembly: number) => {
     for (const { node, start, offset, side } of pieces) {
       const k = T.MathUtils.clamp((assembly - start) / 0.66, 0, 1);

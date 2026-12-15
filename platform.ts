@@ -35,10 +35,16 @@ export const save = {
   astra: "Varunastra",
   lead: "",
 };
+// Standalone builds (including a phone on the LAN) must not depend on an
+// external script. Never switch stores after a failed platform read.
+const query = new URLSearchParams(location.search);
+const useSDK = query.has("sdk") || !!window.CrazyGames ||
+  /(^|\.)crazygames(?:usercontent)?\.com$/i.test(location.hostname) ||
+  (import.meta.env.PROD && window.top !== window.self);
 let sdk: SDK | undefined,
   store: SDK["data"] | undefined,
   loaded = false,
-  platformMute = false,
+  platformMute = useSDK,
   playing = false;
 let audio: AudioContext | undefined, master: GainNode | undefined;
 const status = () => document.querySelector<HTMLButtonElement>("#retry")!;
@@ -76,45 +82,54 @@ export function sound(freq: number) {
   osc.start();
   osc.stop(audio.currentTime + 0.52);
 }
-async function connect() {
-  if (!import.meta.env.PROD && !location.search.includes("sdk")) {
-    store = localStorage;
-    return;
+async function connect(): Promise<SDK["data"]> {
+  if (!useSDK) return localStorage;
+  if (!window.CrazyGames) {
+    await new Promise<void>((ok, fail) => {
+      const tag = document.createElement("script");
+      tag.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
+      tag.onload = () => ok();
+      tag.onerror = () => fail(Error("CrazyGames SDK unavailable"));
+      document.head.append(tag);
+    });
   }
-  await new Promise<void>((ok, fail) => {
-    const tag = document.createElement("script");
-    tag.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
-    tag.onload = () => ok();
-    tag.onerror = fail;
-    document.head.append(tag);
-  });
   const api = window.CrazyGames!.SDK;
   await api.init();
-  if (apiEnvironment(api) === "disabled" && window.top === window.self) {
-    store = localStorage;
-    return;
+  if ((api as SDK & { environment?: string }).environment === "disabled" &&
+      window.top === window.self && !query.has("sdk")) {
+    settings({ muteAudio: false });
+    return localStorage;
   }
   sdk = api;
-  store = api.data;
   settings(api.game.settings);
   api.game.addSettingsChangeListener(settings);
-  window.addEventListener(
-    "pagehide",
-    () => api.game.removeSettingsChangeListener(settings),
-    { once: true },
-  );
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) api.game.removeSettingsChangeListener(settings);
+  });
+  if (playing) {
+    try {
+      api.game.gameplayStart();
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+  return api.data;
 }
-function apiEnvironment(api: SDK) {
-  return (api as SDK & { environment?: string }).environment;
-}
+
+// Start fetching in parallel with city generation. A timeout releases the
+// UI, but a late SDK must never replace a campaign already in progress.
+let pendingWrite = false;
 export async function load() {
-  try {
-    if (!store)
-      await Promise.race([
-        connect(),
-        new Promise((_, reject) => setTimeout(reject, 5000)),
-      ]);
-    const data = store!.getItem(key);
+  let timer = 0;
+  let timedOut = false;
+  const read = connect().then((backend) => {
+    performance.mark("astra:storage-ready");
+    const data = backend.getItem(key);
+    if (timedOut && data !== null) {
+      status().textContent = "Save found · Reload to restore";
+      return;
+    }
+    store = backend;
     if (data !== null) {
       const prior = JSON.parse(data);
       if (
@@ -125,7 +140,8 @@ export async function load() {
         !Array.isArray(prior.discoveries)
       )
         throw Error("Invalid save");
-      Object.assign(save, prior);
+      const fields = Object.keys(save).filter((field) => Object.hasOwn(prior, field));
+      Object.assign(save, Object.fromEntries(fields.map((field) => [field, prior[field]])));
       const valid = (n: number, max: number) =>
         Number.isInteger(n) && n >= 0 && n <= max;
       if (!valid(save.chapter, 5)) save.chapter = 0;
@@ -150,24 +166,45 @@ export async function load() {
           save[field] = 0;
     }
     loaded = true;
+    performance.mark("astra:save-ready");
     settings({ muteAudio: platformMute });
     status().hidden = true;
+    if (pendingWrite) persist();
+  });
+  try {
+    await Promise.race([
+      read,
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => {
+          timedOut = true;
+          reject(Error("Save read timed out"));
+        }, 5000);
+      }),
+    ]);
   } catch (e) {
     console.warn(e);
     status().hidden = false;
     status().textContent = "Save unavailable · Retry load";
+  } finally {
+    clearTimeout(timer);
   }
 }
 export function persist() {
+  pendingWrite = true;
   if (!loaded) return;
   try {
     store!.setItem(key, JSON.stringify(save));
+    pendingWrite = false;
     status().hidden = true;
   } catch {
     status().hidden = false;
     status().textContent = "Progress unsaved · Retry";
   }
 }
+// Retry denied/quota writes on another save or before a mobile tab sleeps.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && pendingWrite && loaded) persist();
+});
 export function retry() {
   if (loaded) persist();
   else location.reload();

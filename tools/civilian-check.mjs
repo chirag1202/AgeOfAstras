@@ -21,8 +21,8 @@ try {
     await page.route("**/main.ts*", async (route) => {
       const response = await route.fetch();
       const body = (await response.text()).replace(
-        "if (!paused) frame(dt)",
-        "if (!paused) frame(window.test?.capture > 0 ? 1/25 : dt)",
+        "frame(dt);",
+        "frame(window.test?.capture > 0 ? 1/25 : dt);",
       );
       if (!body.includes("1/25")) throw Error("Missing game clock hook");
       await route.fulfill({ response, body });
@@ -164,7 +164,7 @@ try {
   {
     await page.evaluate(() => test.hero.position.set(0, 26.17, 40));
     await page.click("#phoneBtn");
-    await page.click("#callback");
+    await page.click("#towerCall");
     await page.click("#accept");
     await page.keyboard.down("r");
     await page.waitForSelector("body.inRange", {

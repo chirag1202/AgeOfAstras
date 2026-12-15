@@ -1,3 +1,4 @@
+import { stageFrame } from "./warmup";
 import { ambience } from "./platform";
 import { bay, seaEdge } from "./bay";
 import { approach, crest, landingPoint } from "./swell";
@@ -30,7 +31,7 @@ import {
   createIcons,
   Volume2,
   VolumeX,
-  Map,
+  Map as MapIcon,
   ScanEye,
   Pause,
   Feather,
@@ -74,7 +75,7 @@ createIcons({
     ChevronUp,
     Volume2,
     VolumeX,
-    Map,
+    Map: MapIcon,
     ScanEye,
     Pause,
     Feather,
@@ -97,27 +98,58 @@ const renderer = new T.WebGLRenderer({
 renderer.shadowMap.enabled = !mobile;
 renderer.shadowMap.type = T.PCFShadowMap;
 world.append(renderer.domElement);
-function resize() {
-  renderer.setPixelRatio(
-    Math.min(
-      Math.max(devicePixelRatio, mobile ? 1.15 : 1.35),
-      mobile ? 1.6 : 2.4,
-      Math.sqrt((mobile ? 1_250_000 : 5_500_000) / (innerWidth * innerHeight)),
-    ),
+// Scale just the WebGL buffer. Touch hit targets and HUD stay in CSS pixels.
+let renderScale = 1;
+function sizeBuffer() {
+  const ratio = Math.min(
+    Math.max(devicePixelRatio, mobile ? 1.15 : 1.35),
+    mobile ? 1.6 : 2.4,
+    Math.sqrt((mobile ? 1_250_000 : 5_500_000) / (innerWidth * innerHeight)),
   );
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio * renderScale);
+}
+function resize() {
+  sizeBuffer();
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 82 : 63;
   camera.updateProjectionMatrix();
 }
 resize();
 addEventListener("resize", resize);
+let sampledMs = 0, samples = 0, slowWindows = 0, fastWindows = 0;
+function mobileBudget(ms: number) {
+  if (document.hidden || ms <= 0 || ms > 250) return;
+  sampledMs += ms;
+  samples++;
+  if (sampledMs < 2000) return;
+  // Ignore one-off stalls. Require two slow windows to step down, six
+  // consistently fast ones before trying the next higher resolution.
+  const average = sampledMs / samples;
+  sampledMs = samples = 0;
+  slowWindows = average > 22 ? slowWindows + 1 : 0;
+  fastWindows = average < 17.6 ? fastWindows + 1 : 0;
+  if (slowWindows < 2 && fastWindows < 6) return;
+  const next = T.MathUtils.clamp(Math.round(renderScale * 10) +
+    (slowWindows >= 2 ? -1 : 1), 7, 10) / 10;
+  slowWindows = fastWindows = 0;
+  if (next !== renderScale) {
+    renderScale = next;
+    sizeBuffer();
+  }
+}
+const saveReady = load();
+performance.mark("astra:city-start");
 buildCity();
+performance.measure("astra:city", "astra:city-start");
 models.forEach((model) =>
   model.hero.traverse((object) => {
     if (object instanceof T.Mesh) object.castShadow = true;
   }),
 );
+// Hiding the suit must not invalidate every lit shader in first person.
+const hiddenSuitLight = new T.PointLight(0, 0);
+hiddenSuitLight.visible = false;
+scene.add(hiddenSuitLight);
 const p = hero.position;
 let health = 100,
   protection = 0,
@@ -778,7 +810,7 @@ function overlay(menu: boolean, map = false) {
   stick.set(0, 0);
   knob.style.transform = "";
   lookId = stickId = -1;
-  gameplay(!paused && ready);
+  gameplay(!paused && ready && !document.hidden);
   if (map) drawMap();
 }
 function openMap() {
@@ -1031,12 +1063,18 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("keyup", (e) => key.delete(e.code));
-addEventListener("blur", () => {
+function resetInput() {
+  lookId = stickId = -1;
   key.clear();
   held.clear();
   stick.set(0, 0);
   assist = false;
   knob.style.transform = "";
+}
+addEventListener("blur", resetInput);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetInput();
+  gameplay(ready && !paused && !document.hidden);
 });
 let lookId = -1,
   stickId = -1,
@@ -1055,17 +1093,20 @@ function moveStick(e: PointerEvent) {
     "translate(" + stick.x * 28 + "px," + stick.y * 28 + "px)";
 }
 pad.onpointerdown = (e) => {
+  if (stickId !== -1) return;
   stickId = e.pointerId;
   pad.setPointerCapture(stickId);
   moveStick(e);
 };
 pad.onpointermove = moveStick;
-pad.onlostpointercapture = () => {
+pad.onlostpointercapture = (e) => {
+  if (e.pointerId !== stickId) return;
   stickId = -1;
   stick.set(0, 0);
   knob.style.transform = "";
 };
 world.onpointerdown = (e) => {
+  if (lookId !== -1) return;
   lookId = e.pointerId;
   lastX = e.clientX;
   lastY = e.clientY;
@@ -1079,7 +1120,9 @@ world.onpointermove = (e) => {
   lastX = e.clientX;
   lastY = e.clientY;
 };
-world.onlostpointercapture = () => (lookId = -1);
+world.onlostpointercapture = (e) => {
+  if (e.pointerId === lookId) lookId = -1;
+};
 const pressed = (code: string) => Number(key.has(code));
 const landingGuide = new T.Mesh(
   new T.RingGeometry(0.91, 1, 48),
@@ -1096,15 +1139,41 @@ let landing = false,
   bank = 0;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const drift = new T.Vector3();
+// Build after city, interiors and the rescue tower have registered their walls.
+// Keep the original narrow phase and candidate order at cell boundaries.
+const wallCells = new Map<number, typeof walls>();
+for (const w of walls) {
+  const dx = w.w / 2 + 0.28, dz = w.d / 2 + 0.28;
+  for (let x = Math.floor((w.x - dx) / 8); x <= Math.floor((w.x + dx) / 8); x++)
+    for (let z = Math.floor((w.z - dz) / 8); z <= Math.floor((w.z + dz) / 8); z++) {
+      const key = x * 1024 + z;
+      if (!wallCells.has(key)) wallCells.set(key, []);
+      wallCells.get(key)!.push(w);
+    }
+}
+const emptyWalls: typeof walls = [];
+function wallsAt(x: number, z: number) {
+  return wallCells.get(Math.floor(x / 8) * 1024 + Math.floor(z / 8)) ?? emptyWalls;
+}
 function blocked(x: number, z: number, y: number) {
   if (inside) return base.blocked(x, z);
-  return walls.some(
+  return wallsAt(x, z).some(
     (w) =>
       y < w.h - 0.02 &&
       y + 2.1 > (w.base ?? -1) &&
       Math.abs(x - w.x) < w.w / 2 + 0.26 &&
       Math.abs(z - w.z) < w.d / 2 + 0.26,
   );
+}
+// Opt-in User Timing for the development performance panel. Drop old
+// frames rather than retaining an entire play session in the timeline.
+const profiling = import.meta.env.DEV && new URLSearchParams(location.search).has("profile");
+const timingNames = ["traffic", "movement", "animation", "camera", "mission", "hud", "render"];
+let timingStart = 0, timingCount = 0;
+function measurePart(index: number) {
+  const now = performance.now();
+  performance.measure("astra:" + timingNames[index], { start: timingStart, end: now });
+  timingStart = now;
 }
 function move(dt: number) {
   if (!inside && (grounded || landing) && followDeck(p, landing) === false) {
@@ -1316,7 +1385,7 @@ function move(dt: number) {
       // Clear the skyline before approaching the west side from outside Worli.
       const approach = dist > 85 || p.x > 15.5 || p.z > 57 || p.z < -32;
       const high = approach && p.y < 92;
-      const under = walls.some(
+      const under = wallsAt(p.x, p.z).some(
         (w) =>
           w.base &&
           p.y < w.base &&
@@ -1558,7 +1627,7 @@ function move(dt: number) {
       p.y = clearance;
     }
   }
-  for (const w of walls)
+  for (const w of wallsAt(p.x, p.z))
     if (
       w.base &&
       p.y < w.base &&
@@ -1593,6 +1662,7 @@ function move(dt: number) {
     persist();
   }
   landingPose = grounded && !running ? Math.max(0, landingPose - dt) : 0;
+  if (profiling) measurePart(1);
   pose(
     elapsed,
     running && grounded,
@@ -1631,6 +1701,7 @@ function move(dt: number) {
     inside,
     mission.marine,
   );
+  if (profiling) measurePart(2);
   const look = vector.set(
     -Math.sin(yaw) * Math.cos(pitch),
     -Math.sin(pitch),
@@ -1661,6 +1732,7 @@ function move(dt: number) {
     }
   }
   hero.visible = !closeView && camera.position.distanceTo(p) > 1.9;
+  hiddenSuitLight.visible = !hero.visible;
   camera.rotation.set(-pitch, yaw, bank, "YXZ");
   camera.updateMatrixWorld();
 }
@@ -1963,6 +2035,13 @@ el("timeKey").onclick = () => {
   say("Mumbai · " + timeLabel(clock.minutes), 1.2);
 };
 function frame(dt: number) {
+  if (profiling) {
+    if (++timingCount > 600) {
+      for (const name of timingNames) performance.clearMeasures("astra:" + name);
+      timingCount = 1;
+    }
+    timingStart = performance.now();
+  }
   clock.minutes = mission.marine
     ? 1059 + Math.min(25, mission.seconds * 0.67)
     : (clock.minutes + dt * 2) % 1440;
@@ -1973,7 +2052,9 @@ function frame(dt: number) {
   elapsed += dt;
   updateHealth(dt);
   animateWorld(elapsed, diversion, powered || flying, renderer);
+  if (profiling) measurePart(0);
   move(dt);
+  if (profiling) measurePart(3);
   diversion = T.MathUtils.damp(diversion, stage >= 2 ? 1 : 0, 4, dt);
   if (stage === 2 && diversion > 0.9) {
     travel = Math.min(1, travel + dt / 5);
@@ -2006,6 +2087,7 @@ function frame(dt: number) {
     mission.marine,
   );
   calls(dt);
+  if (profiling) measurePart(4);
   updateHUD();
   updateRadar?.(
     elapsed,
@@ -2016,7 +2098,9 @@ function frame(dt: number) {
         ? mission.target
         : (waypoint ?? (done ? undefined : goal)),
   );
+  if (profiling) measurePart(5);
   renderer.render(scene, camera);
+  if (profiling) measurePart(6);
 }
 
 el("change").onclick = () => {
@@ -2028,16 +2112,20 @@ el("change").onclick = () => {
   showHeroes();
 };
 async function start() {
-  await load();
+  await saveReady;
   appearance();
   story.run.energy = cap();
   done = save.completed;
   spawn(save.checkpoint === "roof");
   showHeroes();
   el("loading").hidden = true;
+  performance.mark("astra:selection");
+  const view = { renderer, scene, camera };
+  let firstFrame = true;
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const delta = now - last;
+    const dt = T.MathUtils.clamp(delta / 1000, 0, 0.05);
     last = now;
     if (!ready) {
       const pick = drawSelection(renderer, dt);
@@ -2050,7 +2138,18 @@ async function start() {
       ready = true;
       overlay(false);
     }
-    if (!paused) frame(dt);
+    if (!paused) {
+      if (mobile && elapsed > 2) mobileBudget(delta);
+      frame(dt);
+      if (firstFrame) {
+        firstFrame = false;
+        performance.mark("astra:playable");
+        // Let the first controllable frame and the crowd decoder settle
+        // before requesting the named civilian for the incoming call.
+        setTimeout(rescue.prepare, 350);
+      }
+      stageFrame(view);
+    }
   });
 }
 start();

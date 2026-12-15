@@ -10,7 +10,8 @@ import { indexSurfaces } from "./surfaces";
 import { rescueStandIn } from "./wardrobe";
 import { createCivilian } from "./civilian";
 import * as T from "three";
-import { scene, walls, box } from "./world";
+import { scene, walls, box, cube } from "./world";
+import { batchBoxes } from "./batches";
 import { save, persist, sound } from "./platform";
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const el = (id: string) => document.getElementById(id)!;
@@ -72,6 +73,7 @@ function tower() {
   box(g, 23, 76, -1, 8, 2, 8, 0x4e5970);
   walls.push({ x: 23, z: -1, w: 14.7, h: 75.2, d: 18.7, base: 74 });
   walls.push({ x: 23, z: -1, w: 8, h: 77, d: 8, base: 75 });
+  return g;
 }
 function person(i: number) {
   if (
@@ -122,9 +124,9 @@ export function createRescue(
   renderer: T.WebGLRenderer,
   say: (s: string, seconds?: number) => void,
 ) {
-  const startStatic = scene.children.length;
-  tower();
-  indexSurfaces(scene.children[startStatic].children);
+  const building = tower();
+  indexSurfaces(building.children);
+  batchBoxes(building, cube);
   const swell = bayRescue(scene);
   const group = new T.Group();
   scene.add(group);
@@ -601,6 +603,7 @@ export function createRescue(
     tick,
     interact,
     landing,
+    prepare: kabir.prepare,
     name: () => names[state.current],
   };
 }

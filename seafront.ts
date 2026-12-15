@@ -1,3 +1,4 @@
+import { stageFlight, stageTexture } from "./warmup";
 import * as T from "three";
 import { bay, bearing, roadX, seaEdge } from "./bay";
 import { carts } from "./mumbai";
@@ -111,8 +112,10 @@ export function seafront(
     const m = new T.InstancedMesh(g, material, max);
     m.count = 0;
     m.castShadow = shadows;
+    if (max >= 1000) m.userData.cellSize = 96;
     m.receiveShadow = true;
     scene.add(m);
+    if (material.transparent) stageFlight(m);
     return (
       x: number,
       y: number,
@@ -441,6 +444,9 @@ export function seafront(
   plaza.position.set(23, 0.089, 187);
   plaza.receiveShadow = true;
   scene.add(plaza);
+  stageFlight(plaza);
+  stageTexture(pavers.map!);
+  stageTexture(road.map!);
   for (const z of [181, 188, 190])
     round(6.88, 0.539, z, 0.18, 0.92, 0.18, bronze);
   for (const z of [119, 163, 209, 263, 299]) {
@@ -456,7 +462,10 @@ export function seafront(
     blending: T.AdditiveBlending,
     depthWrite: false,
   });
-  scene.add(new T.Points(lamps, lights));
+  const lanterns = new T.Points(lamps, lights);
+  scene.add(lanterns);
+  stageFlight(lanterns);
+  stageTexture(aura);
   const spread = new T.MeshBasicMaterial({
     map: aura,
     color: 0xffb96d,

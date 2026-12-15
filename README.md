@@ -1,7 +1,7 @@
 # AgeOfAstras
 A modern mythological action-puzzle game where one man wields celestial weapons to stop disasters in the present day.
 
-## Play the Worli prototype
+## Play in Mumbai
 
 Use Node.js 22.12 or newer. Run `npm ci` and `npm run dev`, then open the local URL. Add `?sdk&muteAudio=true` to test CrazyGames local mode. Run `npm run build` to create the production web game in `dist`. Serve it over HTTP or upload the contents as a ZIP with index.html at its root.
 
@@ -23,9 +23,13 @@ Press F to lift off and hover. Move to fly over Worli and the water, then descen
 
 The hospital mission starts in Worli. Open the map to fly to the Sea Link, Antilia, the Gateway of India, Mumbai Airport or Coastal Road. Select Ocean House or Palm Villa to land near a glowing entrance. Walk inside to switch to first person, then go around the coffee table to reach the kitchen or bedroom. Walk back through the front door to leave. On mobile, tap the radar or map button, pinch to zoom, and tap a label to fly or set a waypoint. Full map restores the overview. City atlas shows the wider region and future districts. Movement input takes over steering. Use Pause → Return to rooftop to head back. The hero starts with 100 HP. Moving street cars deal 32 damage, buses deal 50 and high-speed flight into buildings deals 18. At zero HP the hero returns to the checkpoint with full health. Mumbai is a compressed game map with stylized landmarks. See [tasks and release checks](TASKS.md).
 
+## Marine Drive sunset rescue
+
+Answer the incoming call or use **Call dispatch** on the phone. On touch, tap **BOOST** once to guide your flight to Kabir. Tap **STOP** or move the stick to take over. On desktop, hold **R**. When the pickup lights up, tap the waves button or press **E**. Boost back to the bhel puri cart and set Kabir down to earn 200 XP.
+
 ## Worli tower rescue
 
-After choosing a hero, answer the incoming dispatch call or ignore it and call back from the phone (P). Hold R or the BOOST button to approach the marked balcony. Use A/D or the stick while boosting to steer through gold rings. Press E or tap the waves button when it lights up to secure the civilian. Boost back to the rooftop cross and use the same action to set them down. Repeat for all three, then cast Varunastra from the pad. The 150-second target grants bonus XP. You can still finish in overtime. The phone shows saved rescues, rank and best time. In free flight, hold R to accelerate or Shift to dive into a shockwave landing.
+Open the phone (P), choose **Worli · Tower fire** and accept the call. Hold R or the BOOST button to approach the marked balcony. Use A/D or the stick while boosting to steer through gold rings. Press E or tap the waves button when it lights up to secure the civilian. Boost back to the rooftop cross and use the same action to set them down. Repeat for all three, then cast Varunastra from the pad. The 150-second target grants bonus XP. You can still finish in overtime. The phone shows saved rescues, rank and best time. In free flight, hold R to accelerate or Shift to dive into a shockwave landing.
 
 ## Observatory campaign
 
@@ -43,6 +47,18 @@ Schedule references include Western Railway [up](https://wr.indianrailways.gov.i
 
 ## Mumbai Reborn · Civilian pilot
 
-Fly to Marine Drive to see Kabir by the bhel puri cart. Answer dispatch to rescue him first at Worli. In development, add `?civilian=legacy` to compare the original model. See [measurements and test commands](PHASE-4-RESULTS.md) and the [asset register](ASSETS.md).
+Fly to Marine Drive to see Kabir by the bhel puri cart. The default call leads to the pier. Use the tower fire option for the balcony rescue. In development, add `?civilian=legacy` to compare the original model. See [measurements and test commands](PHASE-4-RESULTS.md) and the [asset register](ASSETS.md).
 
 The [Phase 4 rollout](PHASE-4-RESULTS.md) adds new suits for both heroes, five shared crowd models and sari and kurta variants. Try the Churchgate and Borivali guided flights to see the platform crowds.
+
+## Performance and save checks
+
+The normal standalone build uses this browser's local storage. Keep the same origin when checking a saved game. CrazyGames uses SDK v3 Data. Enable Progress Save on the platform. A failed read leaves the original record untouched. The retry button reloads for a fresh read, or retries an unsaved write in memory. A delayed platform response can complete a pending first save if the slot was empty. An existing platform record takes precedence on reload.
+
+Use Node 22.12 or newer with Chrome installed. Run each check separately without other GPU-heavy work.
+
+- Run `node tools/save-check.mjs` to check the production storage adapter in temporary browser profiles with a simulated SDK.
+- Run `npm run build` before `node tools/flight-check.mjs --pairs=5`. This serves the output locally and runs five pairs of cold and warm visits for desktop and touch emulation. It verifies the saved rescue count and XP after each handoff. Individual traces and results.json stay under .qa.
+- Run `node tools/mobile-check.mjs` against the same build to check rotation, multi-touch, cancellation, camera changes, the map and automatic resolution adjustment.
+- In development, open `?profile` and inspect the Performance panel for the astra measures. The frame breakdown keeps up to 600 frames. The city, storage, save, selection and playable milestones also work in production. All measurements stay in the browser.
+- For the development checks, serve the game at localhost port 4188 or set GAME_URL. Try `node tools/sunset-check.mjs --mobile`, `node tools/landing-check.mjs --mobile`, `node tools/civilian-check.mjs rig` and `node tools/crowd-check.mjs blocked`. Omit --mobile for desktop.

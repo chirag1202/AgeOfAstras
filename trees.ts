@@ -1,3 +1,4 @@
+import { stageFlight, stageTexture } from "./warmup";
 import * as T from "three";
 
 // Baked with tools/bake-trees.mjs from SamG-Coder/ProcThreeTree.
@@ -99,7 +100,12 @@ export function plantTrees(
       [part(0), part(1)],
       [part(0), part(1)],
     ];
-    for (const m of levels[0]) m.castShadow = true;
+    for (const m of levels[0]) {
+      m.castShadow = true;
+      stageFlight(m);
+    }
+    stageTexture(bark);
+    stageTexture(leaf);
     groups.push({ levels, spots: matrices });
   }
   let started = false;

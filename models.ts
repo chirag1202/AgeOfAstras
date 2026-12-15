@@ -23,11 +23,13 @@ const assets = new Map<
 >();
 export function loadModel(renderer: T.WebGLRenderer, id: string) {
   if (!assets.has(id)) {
-    library ??= decoders(renderer);
-    assets.set(
-      id,
-      library.then((loader) => loader.loadAsync(import.meta.env.BASE_URL + id)),
-    );
+    library ??= decoders(renderer).catch((error) => {
+      library = undefined;
+      throw error;
+    });
+    const request = library.then((loader) => loader.loadAsync(import.meta.env.BASE_URL + id));
+    assets.set(id, request);
+    request.catch(() => assets.delete(id));
   }
   return assets.get(id)!;
 }
